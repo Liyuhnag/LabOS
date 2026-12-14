@@ -157,6 +157,36 @@ describe('incident attempts', () => {
 })
 
 describe('cross-source diagnosis', () => {
+  it('finds trace-enabled incidents by command or Chinese name', () => {
+    const supported = incidents.filter((i) => ['monitor', 'web', 'mixed'].includes(topicOf(i)))
+    for (const q of ['trace', '调用链', 'Span']) {
+      expect(incidents.filter((i) => matches(i, { ...readFilter(), q }))).toEqual(supported)
+    }
+    expect(
+      incidents.filter((i) => matches(i, readFilter('q=trace+diff+ac01+ac17'))).map((i) => i.id),
+    ).toEqual(['mixed-08'])
+  })
+  it('resumes the last inspected request and accepts it as ordinary evidence, scoped to the case', () => {
+    const item = incidents.find((i) => i.id === 'web-04')!
+    const act = (a: Attempt, m: Move) => transition(item, a, m, a.updated + 1)
+    const start = act(initialAttempt(item), { type: 'cause', index: 0 })
+    expect(act(start, { type: 'trace', requestId: 'ac17' })).toBe(start)
+    const viewed = act(start, { type: 'trace', requestId: 'r81' })
+    const next = act(viewed, { type: 'next' })
+    expect(next).toMatchObject({ stage: 'action', requestId: 'r81', seen: [] })
+    expect(restore([item], { [item.id]: next })[item.id]).toEqual(next)
+    expect(restore([item], { [item.id]: { ...next, requestId: 'ac17' } })).toEqual({})
+    const done = act(act(next, { type: 'action', index: 0 }), { type: 'submit' })
+    expect(done.last).toBe('solved')
+    expect(act(done, { type: 'retry' }).requestId).toBeUndefined()
+  })
+  it('keeps the original monitoring and host evidence requirements when a trace is open', () => {
+    const item = mixed.find((i) => i.id === 'mixed-08')!
+    const a = transition(item, initialAttempt(item), { type: 'trace', requestId: 'ac17' }, 1)
+    expect(a.requestId).toBe('ac17')
+    expect(missingEvidence(item, 'signal', a.seen, a.requestId)).toEqual(['监控'])
+    expect(missingEvidence(item, 'cause', [0, 1], a.requestId)).toEqual(['日志'])
+  })
   it.each(mixed)('$id requires monitoring and a check from each distinct source', (item) => {
     const sources = item.probes.map((p) => p[3])
     expect(sources[0]).toBe('监控')

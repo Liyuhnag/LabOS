@@ -13,6 +13,7 @@ import {
   Globe,
   GitMerge,
   Layers,
+  ListTree,
   RotateCcw,
   Search,
   Server,
@@ -37,6 +38,7 @@ import {
 } from './model'
 import type { OpsController } from './useOps'
 import { Case } from './Case'
+import { tracesByIncident } from './trace'
 
 const topicKeys = Object.keys(topics) as Topic[]
 const icons = {
@@ -108,7 +110,15 @@ function ListRow({ item, progress, filter }: { item: Incident; progress: Progres
   return (
     <a className="op-row" href={routeFor(filter, item.id)}>
       <span className="op-code">{item.id.toUpperCase()}</span>
-      <strong>{item.title}</strong>
+      <strong>
+        {item.title}
+        {tracesByIncident[item.id] && (
+          <small className="tr-badge" title="支持查看调用链">
+            <ListTree />
+            Trace
+          </small>
+        )}
+      </strong>
       <TopicName topic={topicOf(item)} />
       <span className={'op-level op-l' + item.level}>{levels[item.level]}</span>
       <span className={'op-mark op-' + (status || 'new')}>

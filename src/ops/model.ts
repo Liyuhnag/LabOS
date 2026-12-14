@@ -1,3 +1,5 @@
+import { traceCommands, tracesByIncident } from './trace'
+
 export const topics = {
   linux: 'Linux',
   shell: 'Shell',
@@ -68,6 +70,7 @@ export function questions(item: Incident): Question[] {
 
 export type Attempt = {
   seen: number[]
+  requestId?: string
   signal?: number
   cause?: number
   action?: number
@@ -80,15 +83,21 @@ export type Progress = Record<string, Attempt>
 export const empty: Attempt = { seen: [], stage: 'cause', round: 1, updated: 0 }
 export const initialAttempt = (item: Incident): Attempt =>
   item.signal ? { ...empty, stage: 'signal' } : empty
-export type Move = { type: 'probe' | Step; index: number } | { type: 'next' | 'back' | 'submit' | 'retry' }
+export type Move =
+  | { type: 'probe' | Step; index: number }
+  | { type: 'trace'; requestId: string }
+  | { type: 'next' | 'back' | 'submit' | 'retry' }
 
 function valid(index: unknown, length: number): index is number {
   return typeof index === 'number' && Number.isInteger(index) && index >= 0 && index < length
 }
 
 // One reading per source, in any order. A second Linux command cannot substitute for a log.
-export function missingEvidence(item: Incident, stage: Step, seen: number[]): string[] {
-  if (!item.signal) return seen.length ? [] : ['现场命令']
+export function missingEvidence(item: Incident, stage: Step, seen: number[], requestId?: string): string[] {
+  if (!item.signal)
+    return seen.length || tracesByIncident[item.id]?.some((t) => t.requestId === requestId)
+      ? []
+      : ['现场命令']
   const needed = new Set<Source>(stage === 'signal' ? ['监控'] : item.probes.map((p) => p[3]))
   for (const index of seen) needed.delete(item.probes[index][3])
   return [...needed]
@@ -121,7 +130,7 @@ export function restore(items: Incident[], stored?: Progress): Progress {
       steps.some(
         ({ key, choices }, i) =>
           (a[key] !== undefined && !valid(a[key], choices.length)) ||
-          (i < index && (a[key] === undefined || missingEvidence(item, key, a.seen).length)),
+          (i < index && (a[key] === undefined || missingEvidence(item, key, a.seen, a.requestId).length)),
       )
     )
       continue
@@ -132,6 +141,14 @@ export function restore(items: Incident[], stored?: Progress): Progress {
 }
 
 export function transition(item: Incident, a: Attempt, move: Move, updated: number): Attempt {
+  if (move.type === 'trace') {
+    if (
+      move.requestId === a.requestId ||
+      !tracesByIncident[item.id]?.some((t) => t.requestId === move.requestId)
+    )
+      return a
+    return { ...a, requestId: move.requestId, updated }
+  }
   if (move.type === 'probe') {
     if (!valid(move.index, item.probes.length) || a.seen.includes(move.index)) return a
     return { ...a, seen: [...a.seen, move.index], updated }
@@ -146,7 +163,7 @@ export function transition(item: Incident, a: Attempt, move: Move, updated: numb
     return { ...a, [a.stage]: move.index, updated }
   }
   if (move.type === 'back' && index > 0) return { ...a, stage: steps[index - 1].key, updated }
-  if (a[a.stage] === undefined || missingEvidence(item, a.stage, a.seen).length) return a
+  if (a[a.stage] === undefined || missingEvidence(item, a.stage, a.seen, a.requestId).length) return a
   if (move.type === 'next' && steps[index + 1]) return { ...a, stage: steps[index + 1].key, updated }
   if (move.type === 'submit' && a.stage === 'action' && steps.every((s) => a[s.key] !== undefined)) {
     return { ...a, stage: 'result', last: outcome(steps, a), updated }
@@ -197,18 +214,24 @@ export function matches(item: Incident, filter: Filter) {
   const topic = topicOf(item)
   if ((filter.topic && topic !== filter.topic) || (filter.level && String(item.level) !== filter.level))
     return false
+  if (!filter.q.trim()) return true
+  const traces = tracesByIncident[item.id]
   const fields = [
     item.id,
     topics[topic],
     item.title,
     item.report,
+    ...(traces ? [...traceCommands(traces), '调用链', '链路追踪', '关联日志'] : []),
     ...item.probes.map(([label, cmd, , source]) => [source, label, cmd].join(' ')),
   ].map((field) => field.toLowerCase().replace(/\s+/g, ''))
-  return filter.q
-    .toLowerCase()
-    .trim()
-    .split(/\s+/)
-    .every((term) => fields.some((field) => field.includes(term)))
+  return (
+    filter.q
+      .toLowerCase()
+      .trim()
+      .split(/\s+/)
+      // Some unrelated shell drills also have filenames ending in .trace.
+      .every((term) => (term === 'trace' ? Boolean(traces) : fields.some((field) => field.includes(term))))
+  )
 }
 
 export function practiceTarget(items: Incident[], progress: Progress) {

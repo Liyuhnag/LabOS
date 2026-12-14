@@ -1,20 +1,34 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Check, ChevronRight, Eraser, Maximize2, Minimize2, SquareTerminal } from 'lucide-react'
+import { Check, ChevronRight, Eraser, ListTree, Maximize2, Minimize2, SquareTerminal } from 'lucide-react'
 import type { Incident } from './model'
+import { runTrace, traceCommands, traceHelp, tracesByIncident, type TraceView } from './trace'
+import { TraceOutput } from './TraceOutput'
+import './trace.css'
+
+type Entry = { cmd: string; output: string | TraceView }
 
 export function Scene({
   item,
   seen,
+  requestId,
+  onTrace,
   onRun,
 }: {
   item: Incident
   seen: number[]
+  requestId?: string
+  onTrace: (requestId: string) => void
   onRun: (index: number) => void
 }) {
+  const traces = tracesByIncident[item.id]
   const commands = item.probes.map(([, cmd]) => cmd)
-  const [log, setLog] = useState(() =>
-    seen.length ? seen.map((i) => ({ cmd: commands[i], output: item.probes[i][2] })) : undefined,
-  )
+  const examples = traces ? [...commands, 'trace list'] : commands
+  const [log, setLog] = useState<Entry[] | undefined>(() => {
+    const entries: Entry[] = seen.map((i) => ({ cmd: commands[i], output: item.probes[i][2] }))
+    const trace = traces?.find((t) => t.requestId === requestId)
+    if (trace) entries.push({ cmd: 'trace show ' + requestId, output: { kind: 'tree', trace } })
+    return entries.length ? entries : undefined
+  })
   const [value, setValue] = useState('')
   const [expanded, setExpanded] = useState(false)
   const input = useRef<HTMLInputElement>(null)
@@ -25,7 +39,14 @@ export function Scene({
   const draft = useRef('')
   useLayoutEffect(() => {
     atEnd.current = Boolean(log?.length)
-    if (scroll.current) scroll.current.scrollTop = atEnd.current ? scroll.current.scrollHeight : 0
+    const screen = scroll.current!
+    screen.scrollTop = atEnd.current ? screen.scrollHeight : 0
+    // On small screens, start a long trace at its heading instead of cutting off the root.
+    const last = screen.lastElementChild
+    if (last && typeof log?.at(-1)?.output === 'object' && last.clientHeight > screen.clientHeight) {
+      screen.scrollTop += last.getBoundingClientRect().top - screen.getBoundingClientRect().top - 8
+      atEnd.current = false
+    }
   }, [log])
   useLayoutEffect(() => {
     const screen = scroll.current!
@@ -69,14 +90,40 @@ export function Scene({
     position.current = history.current.length
     setValue('')
     if (cmd === 'clear') return setLog([])
-    if (i !== -1) onRun(i)
-    const output =
-      i !== -1
-        ? item.probes[i][2]
-        : cmd === 'help'
-          ? commands.join('\n') + '\nTab 补全 · ↑ ↓ 历史 · clear 清屏'
-          : '当前现场未模拟这条命令。输入 help 查看可用命令。'
+    let output: Entry['output']
+    if (i !== -1) {
+      onRun(i)
+      output = item.probes[i][2]
+    } else if (traces && /^trace(?:\s|$)/.test(cmd)) {
+      output = runTrace(traces, cmd)
+      if (typeof output !== 'string' && output.kind !== 'list') onTrace(output.trace.requestId)
+    } else if (cmd === 'help') {
+      output = [...commands, ...(traces ? ['', traceHelp, ''] : []), 'Tab 补全 · ↑ ↓ 历史 · clear 清屏'].join(
+        '\n',
+      )
+    } else {
+      output = '当前现场未模拟这条命令。输入 help 查看可用命令。'
+    }
     setLog((prev) => [...(prev?.slice(-39) ?? []), { cmd, output }])
+  }
+
+  function linkRequests(output: string) {
+    if (!traces) return output
+    return output.split(/\b((?:rid|req)=[\w-]+)\b/g).map((text, i) => {
+      const id = text.slice(4)
+      return i % 2 && traces.some((t) => t.requestId === id) ? (
+        <button
+          key={i}
+          className="tr-link"
+          title={'trace show ' + id}
+          onClick={() => run('trace show ' + id)}
+        >
+          {text}
+        </button>
+      ) : (
+        text
+      )
+    })
   }
 
   return (
@@ -86,8 +133,21 @@ export function Scene({
         现场终端
         <small className="op-mode">模拟只读</small>
         <span className="spacer" />
-        <small>
-          已查 {seen.length} / {item.probes.length}
+        {traces && (
+          <button
+            className="tr-trigger"
+            title="trace list · 查看采样请求"
+            aria-label="Trace 调用链"
+            onClick={() => {
+              run('trace list')
+              focusPrompt()
+            }}
+          >
+            {requestId ? <Check className="green" /> : <ListTree />} Trace<span>调用链</span>
+          </button>
+        )}
+        <small title="已执行的快捷命令">
+          {traces ? '命令' : '已查'} {seen.length} / {item.probes.length}
         </small>
         <button
           className="icon"
@@ -146,7 +206,7 @@ export function Scene({
             {item.signal
               ? '# metrics 是题库模拟命令，用于查询过去 15 分钟的监控数据。'
               : '# 点击上方快捷命令直接运行，或选择下方命令填入终端'}
-            {commands.map((cmd) => (
+            {examples.map((cmd) => (
               <button
                 key={cmd}
                 type="button"
@@ -167,16 +227,20 @@ export function Scene({
             <code>
               <b>ops@lab</b> <span>~</span> $ {cmd}
             </code>
-            <pre
-              className={
-                item.signal &&
-                item.probes.some(([, command, , source]) => command === cmd && source !== '日志')
-                  ? 'op-table'
-                  : undefined
-              }
-            >
-              {output}
-            </pre>
+            {typeof output === 'string' ? (
+              <pre
+                className={
+                  item.signal &&
+                  item.probes.some(([, command, , source]) => command === cmd && source !== '日志')
+                    ? 'op-table'
+                    : undefined
+                }
+              >
+                {linkRequests(output)}
+              </pre>
+            ) : (
+              <TraceOutput view={output} run={run} traces={traces!} />
+            )}
           </div>
         ))}
       </div>
@@ -203,7 +267,9 @@ export function Scene({
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return
             if (e.key === 'Tab' && value && !e.shiftKey) {
-              const hits = commands.filter((cmd) => cmd.startsWith(value.trimStart()))
+              const prefix = value.trimStart()
+              const candidates = traces && prefix.startsWith('trace ') ? traceCommands(traces) : examples
+              const hits = candidates.filter((cmd) => cmd.startsWith(prefix))
               if (hits.length === 1 && hits[0] !== value) {
                 e.preventDefault()
                 setValue(hits[0])

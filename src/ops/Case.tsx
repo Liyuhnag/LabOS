@@ -49,7 +49,7 @@ export function Case({
   const steps = questions(item)
   const index = steps.findIndex((q) => q.key === stage)
   const current = steps[index]
-  const missing = stage === 'result' ? [] : missingEvidence(item, stage, a.seen)
+  const missing = stage === 'result' ? [] : missingEvidence(item, stage, a.seen, a.requestId)
   const panel = useRef<HTMLDivElement>(null)
   function step(type: 'back' | 'next' | 'submit' | 'retry') {
     ops.move(item, { type })
@@ -83,6 +83,8 @@ export function Case({
           key={round}
           item={item}
           seen={a.seen}
+          requestId={a.requestId}
+          onTrace={(requestId) => ops.move(item, { type: 'trace', requestId })}
           onRun={(index) => ops.move(item, { type: 'probe', index })}
         />
         <div className="op-sheet" ref={panel}>
@@ -135,7 +137,7 @@ export function Case({
                   <small>
                     {item.signal
                       ? '三步完成后查看解析'
-                      : !a.seen.length
+                      : missing.length
                         ? '请先运行至少一条排查命令'
                         : '两步完成后查看解析'}
                   </small>

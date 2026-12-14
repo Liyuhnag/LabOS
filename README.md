@@ -52,6 +52,27 @@
 
 ![在同一个终端中对照 CPU 指标、进程和任务日志](docs/ops-mixed.png)
 
+### 在终端里查看 Trace
+
+在题库搜索 [trace](https://liyuhnag.github.io/LabOS/#ops?q=trace)，可以找到监控告警、综合排障、网络与 Web 的 20 道题。点击终端右上角的「Trace 调用链」，或运行 `trace list`。每个 Trace 记录一次请求，每个 Span 记录其中的一次操作。选中请求可查看调用树，再选中一行查看起止时间、父级、错误和属性。日志中带下划线的请求 ID 也可以直接打开。
+
+在[库存代理 CPU 突增](https://liyuhnag.github.io/LabOS/#ops/mixed-08?topic=mixed)中，试着回答两个问题。入口流量有没有变？同一条请求为什么发起多次下游调用？
+
+| 命令 | 可以核对什么 |
+| --- | --- |
+| `metrics stock-01 requests 15m` | 对照入口和出口的每秒请求数、429 数量和延迟 |
+| `trace list --service stock-api --min-ms 500 --error` | 经过 stock-api、入口耗时至少 500 毫秒且有环节报错的请求 |
+| `trace show ac17` | 查看排队耗时、每次调用的时间和返回码 |
+| `trace span ac17 3` | 看第 3 个 Span 的重试建议和尝试次数 |
+| `trace logs ac17` | 用进程号、时间和请求 ID 对照现场日志 |
+| `trace diff ac01 ac17` | 对照同一接口的两次请求，找出变慢和新增的操作 |
+
+可以用请求 ID、完整 Trace ID 或能唯一匹配的 Trace ID 前缀（至少 4 位）查找请求。对比按父级、服务、操作和出现顺序匹配，父子耗时可能重叠。在[日报接口 504](https://liyuhnag.github.io/LabOS/#ops/web-04?topic=web)中运行 `trace show r81`，比较网关返回错误和数据库查询结束的时间，再用 `trace diff r80 r81` 查看新旧版本的耗时差异。
+
+这 50 条样本均为本地模拟。单条请求适合检查调用顺序和耗时，判断整体错误率或 P95 仍要看监控指标。普通题查看具体请求即可作为现场取证，综合题仍需核对三类证据。重新进入题目会恢复上次查看的调用链。
+
+![从日报应用日志打开请求 r81 的调用链，核对网关超时与数据库执行时间](docs/ops-trace.png)
+
 ## LinuxLab · 5 章 25 关
 
 ![LinuxLab 第一关](docs/linuxlab.png)
@@ -190,6 +211,7 @@ curl nginx
 
 - `src/main.tsx` 负责入口路由，`src/Workbench.tsx` 展示两个实验室和学习记录。`src/shared/` 提供通用的导航、对话框、存储与时间格式化。
 - `src/ops/` 提供题库。`system.ts`、`containers.ts`、`observability.ts` 定义普通题，`mixed.ts` 汇总综合题，`bank.ts` 汇总全部题目，`model.ts` 管理取证要求、筛选和判分。新增题目时保留已有题号，每组选项的第一项为正确答案，展示时会打乱顺序。
+- `src/ops/trace.ts` 处理 Trace 查询和耗时对比，`TraceOutput.tsx` 在终端显示结果。`traceMonitor.ts`、`traceMixed.ts`、`traceWeb.ts` 按题号提供样本。每条调用链按树的深度优先顺序排列，`parent` 引用从 0 开始的父级下标，`start` 是相对入口的毫秒数。
 - `src/linux/LinuxLab.tsx` 和 `src/linux/Console.tsx` 提供 LinuxLab 的学习界面与终端。`catalog.ts` 提供速查和命令索引。`fs.ts`、`shell.ts` 实现文件系统、解析和管道，`fileTools.ts`、`text.ts`、`local.ts` 和 `system.ts` 实现各类命令。`course.ts` 和各场景模块定义课程、随机场景和验收规则，`state.ts`、`useLinux.ts` 管理进度及存档。
 - `src/KubeLab.tsx`、`Terminal.tsx`、`Guide.tsx`、`Topology.tsx` 实现 KubeLab 终端、实验手册和拓扑。
 - `src/store.ts` 管理 IndexedDB 和 Worker，`src/simulator.worker.ts` 维护虚拟时钟。
