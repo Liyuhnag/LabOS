@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { openDatabase, readSnapshot } from '../shared/database'
 import { incidents } from './bank'
-import { empty, restore, transition, type Incident, type Move, type Progress } from './model'
+import { initialAttempt, restore, transition, type Incident, type Move, type Progress } from './model'
 
 export function useOps() {
   const db = useRef<IDBDatabase>()
@@ -32,7 +32,7 @@ export function useOps() {
   }, [])
 
   function move(item: Incident, action: Move) {
-    const prev = latest.current[item.id] ?? empty
+    const prev = latest.current[item.id] ?? initialAttempt(item)
     const attempt = transition(item, prev, action, Date.now())
     if (attempt === prev) return
     const next = { ...latest.current, [item.id]: attempt }

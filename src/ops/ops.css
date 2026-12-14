@@ -159,6 +159,9 @@
 .op-web svg {
   color: #c4a2ff;
 }
+.op-mixed svg {
+  color: #ffcb75;
+}
 .op-list,
 .op-scene,
 .op-sheet {
@@ -415,6 +418,13 @@ a.op-row:hover > svg {
   color: #86aefa;
   width: 15px;
 }
+.op-source {
+  color: #8ebaf9;
+  font-size: 12px;
+  border-right: 1px solid #344053;
+  padding-right: 6px;
+  margin-right: 2px;
+}
 .op-screen {
   flex: 1;
   min-height: 0;
@@ -436,6 +446,11 @@ a.op-row:hover > svg {
 .op-screen pre {
   color: #bccbe0;
   margin: 3px 0 12px;
+}
+.op-screen .op-table {
+  white-space: pre;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 .op-screen b {
   color: var(--mint);
@@ -541,6 +556,18 @@ a.op-row:hover > svg {
 .op-steps .done {
   color: #bad5cf;
 }
+.op-three {
+  gap: 5px;
+  justify-content: space-between;
+}
+.op-three span {
+  gap: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.op-three > svg.lucide {
+  width: 12px;
+}
 .op-choices {
   border: 0;
   padding: 0;
@@ -560,6 +587,10 @@ a.op-row:hover > svg {
   margin: 5px 0 0;
   line-height: 1.8;
   overflow-wrap: anywhere;
+}
+.op-choices p.op-requirement {
+  margin-top: 0;
+  color: #a1c4f5;
 }
 .op-choices label {
   display: flex;
@@ -866,6 +897,7 @@ a.op-row:hover > svg {
   }
   .op-intro h1 {
     font-size: 20px;
+    text-wrap: balance;
   }
   .op-intro {
     margin: 10px 0 13px;
@@ -968,6 +1000,19 @@ a.op-row:hover > svg {
   }
 }
 @media (max-width: 380px) {
+  .op-three > svg.lucide {
+    display: none;
+  }
+  .op-three span {
+    gap: 2px;
+  }
+  .op-probes button:has(.op-source) {
+    font-size: 11px;
+  }
+  .op-source {
+    padding-right: 3px;
+    font-size: 11px;
+  }
   .portal-bar nav {
     gap: 10px;
   }

@@ -1,7 +1,17 @@
-import { useRef } from 'react'
+import { Fragment, useRef } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleCheck, CircleX, RotateCcw } from 'lucide-react'
 import { Scene } from './Scene'
-import { empty, levels, order, topicOf, topics, type Choice, type Incident } from './model'
+import {
+  initialAttempt,
+  levels,
+  missingEvidence,
+  order,
+  questions,
+  topicOf,
+  topics,
+  type Choice,
+  type Incident,
+} from './model'
 import type { OpsController } from './useOps'
 
 function Review({ title, choices, pick }: { title: string; choices: Choice[]; pick: number }) {
@@ -33,12 +43,13 @@ export function Case({
   back: string
   next?: () => void
 }) {
-  const a = ops.data![item.id] ?? empty
+  const a = ops.data![item.id] ?? initialAttempt(item)
   const { stage, round } = a
   const solved = a.last === 'solved'
-  const cause = stage === 'cause'
-  const choices = cause ? item.causes : item.actions
-  const choice = cause ? a.cause : a.action
+  const steps = questions(item)
+  const index = steps.findIndex((q) => q.key === stage)
+  const current = steps[index]
+  const missing = stage === 'result' ? [] : missingEvidence(item, stage, a.seen)
   const panel = useRef<HTMLDivElement>(null)
   function step(type: 'back' | 'next' | 'submit' | 'retry') {
     ops.move(item, { type })
@@ -77,32 +88,57 @@ export function Case({
         <div className="op-sheet" ref={panel}>
           {stage !== 'result' ? (
             <>
-              <div className="op-steps">
-                <span className={cause ? 'current' : 'done'}>{cause ? '01' : <Check />} 定位原因</span>
-                <ChevronRight />
-                <span className={!cause ? 'current' : ''}>02 选择处置</span>
+              <div className={'op-steps' + (item.signal ? ' op-three' : '')}>
+                {steps.map((q, i) => (
+                  <Fragment key={q.key}>
+                    {i > 0 && <ChevronRight />}
+                    <span
+                      aria-current={i === index ? 'step' : undefined}
+                      className={i === index ? 'current' : i < index ? 'done' : ''}
+                    >
+                      {i < index ? <Check /> : '0' + (i + 1)} {q.label}
+                    </span>
+                  </Fragment>
+                ))}
               </div>
               <div className="op-sheet-body" key={stage}>
                 <fieldset className="op-choices">
-                  <legend>{cause ? '最可能的故障原因是什么？' : '优先采取哪项措施？'}</legend>
-                  {!cause && <p>你的判断 · {item.causes[a.cause!][0]}</p>}
+                  <legend>{current.prompt}</legend>
+                  {item.signal && stage !== 'action' && (
+                    <p role="status" className="op-requirement">
+                      {stage === 'signal'
+                        ? missing.length
+                          ? '请先运行监控命令，查看指标变化'
+                          : '对照异常前后的指标，选出最符合数据的一项'
+                        : missing.length
+                          ? '还需核对 ' + missing.join('、') + ' 的输出'
+                          : '已查看三类证据，核对时间和对象是否一致'}
+                    </p>
+                  )}
+                  {stage === 'action' && <p>你的判断 · {item.causes[a.cause!][0]}</p>}
                   {order(item, stage, round).map((index, pos) => (
-                    <label key={index} className={choice === index ? 'selected' : ''}>
+                    <label key={index} className={a[stage] === index ? 'selected' : ''}>
                       <input
                         type="radio"
                         name={stage}
-                        checked={choice === index}
+                        checked={a[stage] === index}
                         onChange={() => ops.move(item, { type: stage, index })}
                       />
                       <b>{'ABCD'[pos]}</b>
-                      <span>{choices[index][0]}</span>
+                      <span>{current.choices[index][0]}</span>
                     </label>
                   ))}
                 </fieldset>
               </div>
               <div className="op-buttons">
-                {cause ? (
-                  <small>{!a.seen.length ? '请先运行至少一条排查命令' : '两步完成后查看解析'}</small>
+                {index === 0 ? (
+                  <small>
+                    {item.signal
+                      ? '三步完成后查看解析'
+                      : !a.seen.length
+                        ? '请先运行至少一条排查命令'
+                        : '两步完成后查看解析'}
+                  </small>
                 ) : (
                   <button className="secondary" onClick={() => step('back')}>
                     上一步
@@ -111,10 +147,10 @@ export function Case({
                 <span className="spacer" />
                 <button
                   className="primary"
-                  disabled={!a.seen.length || choice === undefined}
-                  onClick={() => step(cause ? 'next' : 'submit')}
+                  disabled={missing.length > 0 || a[stage] === undefined}
+                  onClick={() => step(stage === 'action' ? 'submit' : 'next')}
                 >
-                  {cause ? '下一步' : '提交答案'}
+                  {stage === 'action' ? '提交答案' : '下一步'}
                   <ArrowRight />
                 </button>
               </div>
@@ -125,22 +161,25 @@ export function Case({
                 {solved ? <CircleCheck /> : <CircleX />}
                 {solved ? '已解决' : '已加入错题本'}
                 <span className="spacer" />
-                <small>答对 {Number(a.cause === 0) + Number(a.action === 0)} / 2</small>
+                <small>
+                  答对 {steps.filter((q) => a[q.key] === 0).length} / {steps.length}
+                </small>
               </div>
               <div className="op-sheet-body" key={stage} tabIndex={0} aria-label="本题解析">
-                <Review title="故障原因" choices={item.causes} pick={a.cause!} />
-                <Review title="推荐处置" choices={item.actions} pick={a.action!} />
+                {steps.map((q) => (
+                  <Review key={q.key} title={q.title} choices={q.choices} pick={a[q.key]!} />
+                ))}
                 <div className="op-review">
                   <h3>恢复验证</h3>
                   <p>{item.verify}</p>
                 </div>
                 <details className="op-more">
                   <summary>其他选项解析</summary>
-                  {[item.causes, item.actions].map((group, i) =>
-                    group.map(
+                  {steps.map((q) =>
+                    q.choices.map(
                       ([name, why], n) =>
                         n > 0 &&
-                        n !== (i === 0 ? a.cause : a.action) && (
+                        n !== a[q.key] && (
                           <div key={name}>
                             <strong>{name}</strong>
                             <p>{why}</p>

@@ -5,40 +5,97 @@ export const topics = {
   k8s: 'Kubernetes',
   monitor: '监控告警',
   web: '网络与 Web',
+  mixed: '综合排障',
 }
 export type Topic = keyof typeof topics
 export const levels = { 1: '基础', 2: '进阶', 3: '挑战' }
 export type Choice = [label: string, explanation: string]
 
 // In the source data the supported answer comes first. Presentation order is separate.
-export type Incident = {
-  id: `${Topic}-${string}`
+type BaseIncident = {
   level: keyof typeof levels
   title: string
   report: string
-  probes: [label: string, command: string, output: string][]
   causes: [Choice, Choice, Choice, Choice]
   actions: [Choice, Choice, Choice]
   verify: string
 }
+type Probe = [label: string, command: string, output: string]
+type Source = '监控' | 'Linux' | '日志' | 'Shell' | 'Docker' | 'K8s'
+export type MixedIncident = BaseIncident & {
+  id: `mixed-${string}`
+  signal: { question: string; choices: [Choice, Choice, Choice] }
+  probes: [...Probe, source: Source][]
+}
+export type Incident =
+  | MixedIncident
+  | (BaseIncident & {
+      id: `${Exclude<Topic, 'mixed'>}-${string}`
+      signal?: never
+      probes: Probe[]
+    })
 export const topicOf = (item: Incident) => item.id.split('-')[0] as Topic
+
+type Step = 'signal' | 'cause' | 'action'
+type Question = { key: Step; label: string; title: string; prompt: string; choices: Choice[] }
+export function questions(item: Incident): Question[] {
+  const steps: Question[] = [
+    {
+      key: 'cause',
+      label: '定位原因',
+      title: '故障原因',
+      prompt: '最可能的故障原因是什么？',
+      choices: item.causes,
+    },
+    {
+      key: 'action',
+      label: '选择处置',
+      title: '推荐处置',
+      prompt: '优先采取哪项措施？',
+      choices: item.actions,
+    },
+  ]
+  if (item.signal)
+    steps.unshift({
+      key: 'signal',
+      label: '读指标',
+      title: '指标研判',
+      prompt: item.signal.question,
+      choices: item.signal.choices,
+    })
+  return steps
+}
+
 export type Attempt = {
   seen: number[]
+  signal?: number
   cause?: number
   action?: number
-  stage: 'cause' | 'action' | 'result'
+  stage: Step | 'result'
   round: number
   last?: 'wrong' | 'solved'
   updated: number
 }
 export type Progress = Record<string, Attempt>
 export const empty: Attempt = { seen: [], stage: 'cause', round: 1, updated: 0 }
-export type Move =
-  | { type: 'probe' | 'cause' | 'action'; index: number }
-  | { type: 'next' | 'back' | 'submit' | 'retry' }
+export const initialAttempt = (item: Incident): Attempt =>
+  item.signal ? { ...empty, stage: 'signal' } : empty
+export type Move = { type: 'probe' | Step; index: number } | { type: 'next' | 'back' | 'submit' | 'retry' }
 
 function valid(index: unknown, length: number): index is number {
   return typeof index === 'number' && Number.isInteger(index) && index >= 0 && index < length
+}
+
+// One reading per source, in any order. A second Linux command cannot substitute for a log.
+export function missingEvidence(item: Incident, stage: Step, seen: number[]): string[] {
+  if (!item.signal) return seen.length ? [] : ['现场命令']
+  const needed = new Set<Source>(stage === 'signal' ? ['监控'] : item.probes.map((p) => p[3]))
+  for (const index of seen) needed.delete(item.probes[index][3])
+  return [...needed]
+}
+
+function outcome(steps: Question[], a: Attempt) {
+  return steps.every((step) => a[step.key] === 0) ? 'solved' : 'wrong'
 }
 
 export function restore(items: Incident[], stored?: Progress): Progress {
@@ -49,24 +106,29 @@ export function restore(items: Incident[], stored?: Progress): Progress {
       !a ||
       !Array.isArray(a.seen) ||
       !a.seen.every((i) => valid(i, item.probes.length)) ||
+      new Set(a.seen).size !== a.seen.length ||
       !Number.isSafeInteger(a.round) ||
       a.round < 1 ||
       !Number.isFinite(a.updated) ||
-      !['cause', 'action', 'result'].includes(a.stage) ||
-      (a.last !== undefined && a.last !== 'wrong' && a.last !== 'solved') ||
-      (a.cause !== undefined && !valid(a.cause, item.causes.length)) ||
-      (a.action !== undefined && !valid(a.action, item.actions.length)) ||
-      (a.stage !== 'cause' && (a.cause === undefined || !a.seen.length)) ||
-      (a.stage === 'result' && (a.action === undefined || a.last !== outcome(a)))
+      (a.last !== undefined && a.last !== 'wrong' && a.last !== 'solved')
     )
       continue
+    const steps = questions(item)
+    const index = a.stage === 'result' ? steps.length : steps.findIndex((s) => s.key === a.stage)
+    if (index < 0 || (!item.signal && a.signal !== undefined)) continue
+    // Answers after the current step may still be present after going back.
+    if (
+      steps.some(
+        ({ key, choices }, i) =>
+          (a[key] !== undefined && !valid(a[key], choices.length)) ||
+          (i < index && (a[key] === undefined || missingEvidence(item, key, a.seen).length)),
+      )
+    )
+      continue
+    if (a.stage === 'result' && a.last !== outcome(steps, a)) continue
     progress[item.id] = a
   }
   return progress
-}
-
-function outcome(a: Attempt) {
-  return a.cause === 0 && a.action === 0 ? 'solved' : 'wrong'
 }
 
 export function transition(item: Incident, a: Attempt, move: Move, updated: number): Attempt {
@@ -75,28 +137,28 @@ export function transition(item: Incident, a: Attempt, move: Move, updated: numb
     return { ...a, seen: [...a.seen, move.index], updated }
   }
   if (a.stage === 'result') {
-    // Keep the last mark (in particular a wrong answer) until the new attempt is graded.
-    return move.type === 'retry' ? { ...empty, last: a.last, round: a.round + 1, updated } : a
+    return move.type === 'retry' ? { ...initialAttempt(item), last: a.last, round: a.round + 1, updated } : a
   }
-  if (a.stage === 'cause') {
-    if (move.type === 'cause' && valid(move.index, item.causes.length))
-      return { ...a, cause: move.index, updated }
-    if (move.type === 'next' && a.seen.length && a.cause !== undefined)
-      return { ...a, stage: 'action', updated }
+  const steps = questions(item)
+  const index = steps.findIndex((s) => s.key === a.stage)
+  if (index < 0) return a
+  if (move.type === a.stage && valid(move.index, steps[index].choices.length)) {
+    return { ...a, [a.stage]: move.index, updated }
   }
-  if (a.stage === 'action') {
-    if (move.type === 'action' && valid(move.index, item.actions.length))
-      return { ...a, action: move.index, updated }
-    if (move.type === 'back') return { ...a, stage: 'cause', updated }
-    if (move.type === 'submit' && a.action !== undefined)
-      return { ...a, stage: 'result', last: outcome(a), updated }
+  if (move.type === 'back' && index > 0) return { ...a, stage: steps[index - 1].key, updated }
+  if (a[a.stage] === undefined || missingEvidence(item, a.stage, a.seen).length) return a
+  if (move.type === 'next' && steps[index + 1]) return { ...a, stage: steps[index + 1].key, updated }
+  if (move.type === 'submit' && a.stage === 'action' && steps.every((s) => a[s.key] !== undefined)) {
+    return { ...a, stage: 'result', last: outcome(steps, a), updated }
   }
   return a
 }
 
 // A stable shuffle lets a learner resume after refreshing without moving the choices.
-export function order(item: Incident, stage: 'cause' | 'action', round: number) {
-  const ids = (stage === 'cause' ? item.causes : item.actions).map((_, index) => index)
+export function order(item: Incident, stage: Step, round: number) {
+  const ids = questions(item)
+    .find((s) => s.key === stage)!
+    .choices.map((_, i) => i)
   let seed = 2166136261
   for (const ch of [stage, item.id, round].join('/')) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619)
   for (let i = ids.length - 1; i > 0; i--) {
@@ -135,20 +197,18 @@ export function matches(item: Incident, filter: Filter) {
   const topic = topicOf(item)
   if ((filter.topic && topic !== filter.topic) || (filter.level && String(item.level) !== filter.level))
     return false
-  const text = [
+  const fields = [
     item.id,
     topics[topic],
     item.title,
     item.report,
-    ...item.probes.map(([label, cmd]) => label + ' ' + cmd),
-  ]
-    .join(' ')
-    .toLowerCase()
+    ...item.probes.map(([label, cmd, , source]) => [source, label, cmd].join(' ')),
+  ].map((field) => field.toLowerCase().replace(/\s+/g, ''))
   return filter.q
     .toLowerCase()
     .trim()
     .split(/\s+/)
-    .every((term) => text.includes(term))
+    .every((term) => fields.some((field) => field.includes(term)))
 }
 
 export function practiceTarget(items: Incident[], progress: Progress) {

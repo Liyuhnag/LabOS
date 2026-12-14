@@ -114,7 +114,7 @@ export function Scene({
         </button>
       </div>
       <div className="op-probes">
-        {item.probes.map(([label, cmd], i) => (
+        {item.probes.map(([label, cmd, , source], i) => (
           <button
             type="button"
             key={cmd}
@@ -123,9 +123,10 @@ export function Scene({
               focusPrompt()
             }}
             title={cmd}
-            aria-label={label + ' · ' + cmd}
+            aria-label={[source, label, cmd].filter(Boolean).join(' · ')}
           >
             {seen.includes(i) ? <Check className="green" /> : <ChevronRight />}
+            {source && <span className="op-source">{source}</span>}
             <span>{label}</span>
           </button>
         ))}
@@ -142,7 +143,9 @@ export function Scene({
       >
         {!log && (
           <div className="op-hint">
-            # 点击上方快捷命令直接运行，或选择下方命令填入终端
+            {item.signal
+              ? '# metrics 是题库模拟命令，用于查询过去 15 分钟的监控数据。'
+              : '# 点击上方快捷命令直接运行，或选择下方命令填入终端'}
             {commands.map((cmd) => (
               <button
                 key={cmd}
@@ -164,7 +167,16 @@ export function Scene({
             <code>
               <b>ops@lab</b> <span>~</span> $ {cmd}
             </code>
-            <pre>{output}</pre>
+            <pre
+              className={
+                item.signal &&
+                item.probes.some(([, command, , source]) => command === cmd && source !== '日志')
+                  ? 'op-table'
+                  : undefined
+              }
+            >
+              {output}
+            </pre>
           </div>
         ))}
       </div>

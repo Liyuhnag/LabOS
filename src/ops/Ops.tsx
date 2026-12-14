@@ -11,6 +11,7 @@ import {
   ClipboardList,
   Container,
   Globe,
+  GitMerge,
   Layers,
   RotateCcw,
   Search,
@@ -38,7 +39,15 @@ import type { OpsController } from './useOps'
 import { Case } from './Case'
 
 const topicKeys = Object.keys(topics) as Topic[]
-const icons = { linux: Server, shell: Terminal, docker: Container, k8s: Box, monitor: Activity, web: Globe }
+const icons = {
+  linux: Server,
+  shell: Terminal,
+  docker: Container,
+  k8s: Box,
+  monitor: Activity,
+  web: Globe,
+  mixed: GitMerge,
+}
 const statuses = Object.keys(states) as Filter['status'][]
 
 export function OpsSummary({ progress, records }: { progress: Progress; records: boolean }) {
@@ -59,7 +68,7 @@ export function OpsSummary({ progress, records }: { progress: Progress; records:
           <span>
             {records
               ? '答过 ' + (solved + wrong) + ' 题，已解决 ' + solved + ' 题'
-              : 'Linux、Shell、Docker、K8s、监控与网络故障排查'}
+              : 'Linux、Shell、Docker、K8s、监控、网络与综合排障'}
           </span>
         </div>
       </a>

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { incidents } from './bank'
+import { mixed } from './mixed'
 import {
   empty,
+  initialAttempt,
+  missingEvidence,
+  questions,
   matches,
   order,
   practiceTarget,
@@ -44,7 +48,8 @@ describe('incident bank', () => {
     expect(item.id).toMatch(/^[a-z0-9]+-\d+$/)
     expect(item.probes.length).toBeGreaterThanOrEqual(3)
     expect(new Set(item.probes.map((p) => p[1])).size).toBe(item.probes.length)
-    for (const group of [item.causes, item.actions]) {
+    const steps = questions(item)
+    for (const { choices: group } of steps) {
       expect(new Set(group.map((c) => c[0])).size).toBe(group.length)
     }
     const all = [
@@ -52,29 +57,27 @@ describe('incident bank', () => {
       item.report,
       item.verify,
       ...item.probes.flat(),
-      ...item.causes.flat(),
-      ...item.actions.flat(),
+      ...steps.flatMap((q) => [q.prompt, ...q.choices.flat()]),
     ]
     expect(all.every((s) => s.trim().length > 0)).toBe(true)
     expect(item.probes.every(([, cmd]) => cmd === cmd.trim() && !cmd.includes('\n'))).toBe(true)
-    for (const stage of ['cause', 'action'] as const) {
+    for (const { key: stage } of steps) {
       const ids = order(item, stage, 1)
       expect(order(item, stage, 1)).toEqual(ids)
       expect(ids.slice().sort()).toEqual(stage === 'cause' ? [0, 1, 2, 3] : [0, 1, 2])
     }
-    let a = empty
+    let a = initialAttempt(item)
     item.probes.forEach((_, index) => {
       a = transition(item, a, { type: 'probe', index }, 1)
     })
     expect(a.seen).toHaveLength(item.probes.length)
-    for (const move of [
-      { type: 'cause', index: 0 },
-      { type: 'next' },
-      { type: 'action', index: 0 },
-      { type: 'submit' },
-    ] as const)
-      a = transition(item, a, move, 2)
+    for (const { key } of steps) {
+      expect(a.stage).toBe(key)
+      a = transition(item, a, { type: key, index: 0 }, 2)
+      a = transition(item, a, { type: key === 'action' ? 'submit' : 'next' }, 3)
+    }
     expect(a.last).toBe('solved')
+    expect(restore(incidents, { [item.id]: a })[item.id]).toEqual(a)
   })
   it('varies both answer positions across incidents', () => {
     expect(new Set(incidents.map((i) => order(i, 'cause', 1).indexOf(0))).size).toBe(4)
@@ -150,5 +153,72 @@ describe('incident attempts', () => {
     expect(hash).toMatch(/^#ops\/linux-01\?/)
     expect(readFilter(hash.split('?')[1])).toEqual(filter)
     expect(readFilter('status=other&level=6&topic=unknown')).toEqual(readFilter())
+  })
+})
+
+describe('cross-source diagnosis', () => {
+  it.each(mixed)('$id requires monitoring and a check from each distinct source', (item) => {
+    const sources = item.probes.map((p) => p[3])
+    expect(sources[0]).toBe('监控')
+    expect(item.probes[0][1]).toMatch(/^metrics \S+ \S+ 15m$/)
+    expect(new Set(sources).size).toBe(3)
+    expect(sources).toContain('Linux')
+    const act = (a: Attempt, m: Move) => transition(item, a, m, a.updated + 1)
+    let a = act(initialAttempt(item), { type: 'signal', index: 0 })
+    expect(act(a, { type: 'next' })).toBe(a)
+    const linux = sources.indexOf('Linux')
+    a = act(a, { type: 'probe', index: linux })
+    expect(act(a, { type: 'next' })).toBe(a)
+    a = act(a, { type: 'probe', index: 0 })
+    a = act(a, { type: 'next' })
+    expect(a.stage).toBe('cause')
+    a = act(a, { type: 'cause', index: 0 })
+    expect(act(a, { type: 'probe', index: linux })).toBe(a)
+    expect(act(a, { type: 'next' })).toBe(a)
+    expect(restore([item], { [item.id]: { ...a, stage: 'action' } })).toEqual({})
+    const missing = missingEvidence(item, 'cause', a.seen)
+    expect(missing).toHaveLength(1)
+    a = act(a, { type: 'probe', index: sources.findIndex((s) => s === missing[0]) })
+    expect(a.seen).toHaveLength(3)
+    const restored = restore([item], { [item.id]: a })[item.id]
+    expect(act(restored, { type: 'next' }).stage).toBe('action')
+    const back = act(restored, { type: 'back' })
+    expect(back.stage).toBe('signal')
+    expect(act(back, { type: 'next' }).cause).toBe(0)
+  })
+  it('counts every answer and retains a failed mark until a complete retry', () => {
+    const item = mixed[0]
+    function solve(a: Attempt, signal: number, cause: number, action: number) {
+      const moves: Move[] = [
+        { type: 'probe', index: 0 },
+        { type: 'probe', index: 1 },
+        { type: 'probe', index: 3 },
+        { type: 'signal', index: signal },
+        { type: 'next' },
+        { type: 'cause', index: cause },
+        { type: 'next' },
+        { type: 'action', index: action },
+        { type: 'submit' },
+      ]
+      return moves.reduce((s, m) => transition(item, s, m, s.updated + 1), a)
+    }
+    for (let i = 0; i < 3; i++)
+      for (let j = 0; j < 4; j++)
+        for (let k = 0; k < 3; k++) {
+          const result = solve(initialAttempt(item), i, j, k)
+          expect(result.last).toBe(i + j + k === 0 ? 'solved' : 'wrong')
+        }
+    const wrong = solve(initialAttempt(item), 1, 0, 0)
+    expect(restore([item], { [item.id]: { ...wrong, signal: undefined } })).toEqual({})
+    expect(restore([item], { [item.id]: { ...wrong, last: 'solved' } })).toEqual({})
+    const retry = transition(item, wrong, { type: 'retry' }, 10)
+    expect(retry).toEqual({ ...initialAttempt(item), last: 'wrong', round: 2, updated: 10 })
+    expect(solve(retry, 0, 0, 0).last).toBe('solved')
+  })
+  it('finds the CPU incident by source and keeps topic filters in deep links', () => {
+    const f = readFilter('topic=mixed&q=Linux+监控+CPU')
+    expect(incidents.filter((i) => matches(i, f))).toContain(mixed[0])
+    expect(matches(mixed[0], { ...f, q: 'cpu激增' })).toBe(true)
+    expect(readFilter(routeFor(f, mixed[0].id).split('?')[1])).toEqual(f)
   })
 })

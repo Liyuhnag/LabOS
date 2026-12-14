@@ -20,7 +20,7 @@
 
 禁用存储时，当前页面内切换实验室仍可继续，刷新或关闭页面后会丢失本次进度。清除浏览器数据会删除存档。建议一次只打开一个标签页，避免同时修改同一份存档。
 
-## 运维题库 · 6 个专题 36 道故障题
+## 运维题库 · 7 个专题 44 道故障题
 
 从[订单导出失败](https://liyuhnag.github.io/LabOS/#ops/linux-01)开始。先看值班报告，再点击终端顶部的快捷命令直接运行。也可以点击初始命令示例，将命令填入输入栏后按回车。所有输出都是预设的故障现场快照，命令不会访问实际服务器。
 
@@ -28,7 +28,7 @@
 
 ![根据磁盘和目录用量定位导出故障](docs/ops.png)
 
-查看至少一条现场输出后，先选故障原因，再选处置措施。提交后可核对关键证据、逐项解析和恢复验证方法。任一项答错会进入[错题本](https://liyuhnag.github.io/LabOS/#ops?status=wrong)，重练时两项都答对才会移出。浏览器会保存已查看的证据、当前选项和最近一次判分。题库成绩单独统计。
+普通题查看至少一条现场输出后，先选故障原因，再选处置措施。综合题多一步指标研判。提交后可核对关键证据、逐项解析和恢复验证方法。任一项答错会进入[错题本](https://liyuhnag.github.io/LabOS/#ops?status=wrong)，重练时全部答对才会移出。浏览器会保存已查看的证据、当前选项和最近一次判分。题库成绩单独统计。
 
 | 专题 | 典型故障 |
 | --- | --- |
@@ -38,8 +38,19 @@
 | [Kubernetes](https://liyuhnag.github.io/LabOS/#ops?topic=k8s) | 镜像拉取、反复重启、Service 无后端、调度、就绪检查、HPA |
 | [监控告警](https://liyuhnag.github.io/LabOS/#ops?topic=monitor) | 采集断点、计数器误读、告警持续时间、静默、目标丢失、错误率汇总 |
 | [网络与 Web](https://liyuhnag.github.io/LabOS/#ops?topic=web) | 上游端口、上传限制、DNS 缓存、超时、重定向循环、路径转发 |
+| [综合排障](https://liyuhnag.github.io/LabOS/#ops?topic=mixed) | CPU 激增、内存告警、周期性峰值、磁盘耗尽、网关 502、灰度延迟、虚拟机调度、下游请求放大 |
 
 可按专题、难度和作答状态组合筛选，也可搜索故障描述或命令。「随机一题」只从筛选结果中抽取。点击已提交的题目可以查看解析，点击「重新作答」可以重练。
+
+### 综合排障 · 从监控告警追到具体进程
+
+第一题是[订单节点 CPU 激增，接口响应变慢](https://liyuhnag.github.io/LabOS/#ops/mixed-01?topic=mixed)。先问自己，接口变慢时，每秒请求数也增加了吗？
+
+1. 运行 `metrics api-02 cpu 15m`，对照最近 15 分钟的 CPU 分项、每秒请求数和 P95 延迟。`metrics` 是题库内置的模拟监控查询命令。
+2. 用 Linux 命令核对进程的资源用量，再把进程号与日志中的任务和时间对应起来。每道综合题都要查看监控、Linux 和第三种来源的证据，第三种来源可能是日志、Docker 或 K8s。每种来源至少查看一次，顺序不限。
+3. 选择处置措施。提交后查看解析，核对怎样判断业务已恢复。可以再做[周期性 CPU 峰值](https://liyuhnag.github.io/LabOS/#ops/mixed-03?topic=mixed)和[灰度实例延迟激增](https://liyuhnag.github.io/LabOS/#ops/mixed-06?topic=mixed)，比较不同故障留下的证据。
+
+![在同一个终端中对照 CPU 指标、进程和任务日志](docs/ops-mixed.png)
 
 ## LinuxLab · 5 章 25 关
 
@@ -178,7 +189,7 @@ curl nginx
 ## 代码入口
 
 - `src/main.tsx` 负责入口路由，`src/Workbench.tsx` 展示两个实验室和学习记录。`src/shared/` 提供通用的导航、对话框、存储与时间格式化。
-- `src/ops/` 提供题库。`system.ts`、`containers.ts`、`observability.ts` 定义故障现场，`bank.ts` 汇总题目，`model.ts` 管理筛选和判分。新增题目时保留已有题号，每组选项的第一项为正确答案，展示时会打乱顺序。
+- `src/ops/` 提供题库。`system.ts`、`containers.ts`、`observability.ts` 定义普通题，`mixed.ts` 汇总综合题，`bank.ts` 汇总全部题目，`model.ts` 管理取证要求、筛选和判分。新增题目时保留已有题号，每组选项的第一项为正确答案，展示时会打乱顺序。
 - `src/linux/LinuxLab.tsx` 和 `src/linux/Console.tsx` 提供 LinuxLab 的学习界面与终端。`catalog.ts` 提供速查和命令索引。`fs.ts`、`shell.ts` 实现文件系统、解析和管道，`fileTools.ts`、`text.ts`、`local.ts` 和 `system.ts` 实现各类命令。`course.ts` 和各场景模块定义课程、随机场景和验收规则，`state.ts`、`useLinux.ts` 管理进度及存档。
 - `src/KubeLab.tsx`、`Terminal.tsx`、`Guide.tsx`、`Topology.tsx` 实现 KubeLab 终端、实验手册和拓扑。
 - `src/store.ts` 管理 IndexedDB 和 Worker，`src/simulator.worker.ts` 维护虚拟时钟。
