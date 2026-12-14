@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import { Check, ChevronRight, SquareTerminal } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Check, ChevronRight, Eraser, Maximize2, Minimize2, SquareTerminal } from 'lucide-react'
 import type { Incident } from './model'
 
 export function Scene({
@@ -12,15 +12,54 @@ export function Scene({
   onRun: (index: number) => void
 }) {
   const commands = item.probes.map(([, cmd]) => cmd)
-  const [log, setLog] = useState(() => seen.map((i) => ({ cmd: commands[i], output: item.probes[i][2] })))
+  const [log, setLog] = useState(() =>
+    seen.length ? seen.map((i) => ({ cmd: commands[i], output: item.probes[i][2] })) : undefined,
+  )
   const [value, setValue] = useState('')
+  const [expanded, setExpanded] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
+  const atEnd = useRef(true)
   const history = useRef<string[]>([])
   const position = useRef(0)
   const draft = useRef('')
   useLayoutEffect(() => {
-    if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight
+    atEnd.current = Boolean(log?.length)
+    if (scroll.current) scroll.current.scrollTop = atEnd.current ? scroll.current.scrollHeight : 0
   }, [log])
+  useLayoutEffect(() => {
+    const screen = scroll.current!
+    let width = screen.clientWidth
+    let height = screen.clientHeight
+    function rememberPosition() {
+      // A resize can also fire a scroll event before the observer sees the new dimensions.
+      if (width !== screen.clientWidth || height !== screen.clientHeight) return
+      atEnd.current = screen.scrollHeight - height - screen.scrollTop < 2
+    }
+    const observer = new ResizeObserver(() => {
+      width = screen.clientWidth
+      height = screen.clientHeight
+      if (atEnd.current) screen.scrollTop = screen.scrollHeight
+    })
+    screen.addEventListener('scroll', rememberPosition)
+    observer.observe(screen)
+    return () => {
+      observer.disconnect()
+      screen.removeEventListener('scroll', rememberPosition)
+    }
+  }, [])
+  useEffect(() => {
+    if (!expanded) return
+    function exit(event: KeyboardEvent) {
+      if (event.key === 'Escape') setExpanded(false)
+    }
+    window.addEventListener('keydown', exit)
+    return () => window.removeEventListener('keydown', exit)
+  }, [expanded])
+
+  function focusPrompt() {
+    if (matchMedia('(pointer: fine)').matches) input.current?.focus({ preventScroll: true })
+  }
 
   function run(line: string) {
     const cmd = line.trim()
@@ -36,40 +75,94 @@ export function Scene({
         ? item.probes[i][2]
         : cmd === 'help'
           ? commands.join('\n') + '\nTab 补全 · ↑ ↓ 历史 · clear 清屏'
-          : '当前现场仅模拟上方命令。输入 help 查看可用命令。'
-    setLog((prev) => [...prev.slice(-39), { cmd, output }])
+          : '当前现场未模拟这条命令。输入 help 查看可用命令。'
+    setLog((prev) => [...(prev?.slice(-39) ?? []), { cmd, output }])
   }
 
   return (
-    <section className="op-scene">
+    <section className={'op-scene' + (expanded ? ' is-expanded' : '')} aria-label="现场终端">
       <div className="op-scenebar">
         <SquareTerminal />
         现场终端
+        <small className="op-mode">模拟只读</small>
         <span className="spacer" />
         <small>
-          模拟只读 · 已查 {seen.length} / {item.probes.length}
+          已查 {seen.length} / {item.probes.length}
         </small>
+        <button
+          className="icon"
+          title="清屏 (Ctrl + L)"
+          aria-label="清屏"
+          onClick={() => {
+            setLog([])
+            focusPrompt()
+          }}
+        >
+          <Eraser />
+        </button>
+        <button
+          className="icon"
+          title={expanded ? '还原终端 (Esc)' : '放大终端'}
+          aria-label={expanded ? '还原终端' : '放大终端'}
+          aria-pressed={expanded}
+          onClick={() => {
+            setExpanded(!expanded)
+            focusPrompt()
+          }}
+        >
+          {expanded ? <Minimize2 /> : <Maximize2 />}
+        </button>
       </div>
       <div className="op-probes">
         {item.probes.map(([label, cmd], i) => (
-          <button type="button" key={cmd} onClick={() => run(cmd)} title={'运行 ' + cmd}>
+          <button
+            type="button"
+            key={cmd}
+            onClick={() => {
+              run(cmd)
+              focusPrompt()
+            }}
+            title={cmd}
+            aria-label={label + ' · ' + cmd}
+          >
             {seen.includes(i) ? <Check className="green" /> : <ChevronRight />}
             <span>{label}</span>
-            <code>{cmd}</code>
           </button>
         ))}
       </div>
-      <div className="op-screen" ref={scroll} role="log" aria-label="现场命令输出" tabIndex={0}>
-        {log.length === 0 && (
+      <div
+        className="op-screen"
+        ref={scroll}
+        role="log"
+        aria-label="现场命令输出"
+        tabIndex={0}
+        onClick={() => {
+          if (window.getSelection()?.isCollapsed) focusPrompt()
+        }}
+      >
+        {!log && (
           <div className="op-hint">
-            # 点击上方命令或在下方输入，查看故障现场。
-            <br /># Tab 补全 · ↑ ↓ 历史 · Ctrl + L 清屏
+            # 点击上方快捷命令直接运行，或选择下方命令填入终端
+            {commands.map((cmd) => (
+              <button
+                key={cmd}
+                type="button"
+                title="填入终端"
+                onClick={() => {
+                  setValue(cmd)
+                  input.current?.focus()
+                }}
+              >
+                <b>$</b> {cmd}
+              </button>
+            ))}
+            # help 查看命令 · Tab 补全 · ↑ ↓ 历史
           </div>
         )}
-        {log.map(({ cmd, output }, i) => (
+        {log?.map(({ cmd, output }, i) => (
           <div key={i}>
             <code>
-              <b>$</b> {cmd}
+              <b>ops@lab</b> <span>~</span> $ {cmd}
             </code>
             <pre>{output}</pre>
           </div>
@@ -86,6 +179,7 @@ export function Scene({
           ops@lab <b>~</b> $
         </label>
         <input
+          ref={input}
           id="op-cmd"
           value={value}
           onChange={(e) => setValue(e.target.value)}

@@ -157,7 +157,7 @@ export function Ops({ route, ops }: { route: string; ops: OpsController }) {
       .slice(incidents.indexOf(item) + 1)
       .find((i) => visible.includes(i) && (filter.status === 'solved' || progress[i.id]?.last !== 'solved'))
     return (
-      <div className="op-page portal-width">
+      <div className="op-page op-case portal-width">
         {warning}
         <Case
           key={item.id}

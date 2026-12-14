@@ -334,90 +334,97 @@ a.op-row:hover > svg {
   color: var(--faint);
 }
 .op-intro {
-  margin: 22px 0 24px;
+  margin: 10px 0 17px;
 }
 .op-intro h1 {
-  font: 650 26px/1.45 var(--sans);
-  margin: 0 0 9px;
+  font: 650 23px/1.4 var(--sans);
+  margin: 0 0 5px;
   color: #eef4fa;
 }
 .op-intro h1 span {
-  margin-left: 13px;
+  margin-left: 12px;
   vertical-align: middle;
   display: inline-block;
-  padding: 3px 9px;
+  padding: 2px 7px;
   border: 1px solid currentColor;
   border-radius: 5px;
   font-size: 12px;
 }
 .op-intro p {
   color: #b5c3d9;
-  line-height: 1.85;
+  line-height: 1.65;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 .op-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.23fr) minmax(0, 1fr);
-  gap: 22px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) clamp(334px, 27vw, 470px);
+  gap: 16px;
+  min-height: 0;
 }
 .op-scene {
   background: #0a1019;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 .op-scenebar {
-  padding: 0 19px;
+  padding: 0 12px 0 18px;
   gap: 9px;
-  height: 51px;
+  min-height: 46px;
   background: #171e2b;
   font-weight: 550;
 }
-.op-scenebar svg.lucide {
+.op-scenebar > svg {
   color: var(--mint);
+}
+.op-scenebar .op-mode {
+  border-left: 1px solid #374054;
+  padding-left: 13px;
+  margin-left: 4px;
+  font-size: 12px;
+}
+.op-scenebar .icon + .icon {
+  margin-left: -6px;
+}
+.op-scenebar .icon svg {
+  width: 16px;
+  height: 16px;
 }
 .op-probes {
-  background: #131a26;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 5px 10px;
+  column-gap: 5px;
+  background: #111824;
+  border-block: 1px solid var(--line);
 }
 .op-probes button {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 16px 105px minmax(0, 1fr);
-  gap: 8px;
-  align-items: baseline;
-  justify-items: start;
-  padding: 11px 16px;
-  white-space: normal;
-  text-align: left;
-  border-top: 1px solid #242d3c;
+  gap: 4px;
+  padding: 0 9px 0 5px;
+  min-height: 30px;
+  border-radius: 5px;
   font-size: 13px;
-  line-height: 1.55;
-  color: #b5c3db;
+  color: #bdcbe1;
 }
 .op-probes button:hover {
-  background: #1d2938;
+  background: #243044;
 }
 .op-probes svg.lucide {
-  align-self: start;
-  color: #7f91ac;
+  color: #86aefa;
   width: 15px;
 }
-.op-probes code {
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: #b8d4ff;
-  overflow-wrap: anywhere;
-}
-.op-probes button:hover code {
-  color: var(--mint);
-}
 .op-screen {
+  flex: 1;
+  min-height: 0;
   overflow: auto;
   padding: 17px 20px;
-  height: clamp(190px, 29vh, 320px);
   font:
-    13px/1.65 var(--mono),
+    14px/1.55 var(--mono),
     var(--sans);
-  border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
+  cursor: text;
 }
 .op-screen:focus-visible {
   outline: 1px solid #64c5ab;
@@ -427,32 +434,51 @@ a.op-row:hover > svg {
   color: #e2edfc;
 }
 .op-screen pre {
-  color: #adbfd8;
-  margin: 3px 0 13px;
+  color: #bccbe0;
+  margin: 3px 0 12px;
 }
 .op-screen b {
   color: var(--mint);
+  font-weight: 550;
+}
+.op-input b,
+.op-screen code span {
+  color: var(--blue);
 }
 .op-hint {
-  color: #899ab6;
-  line-height: 2;
+  color: #92a3bd;
+  line-height: 1.7;
+}
+.op-hint button {
+  display: block;
+  color: #b6c9e6;
+  margin-block: 4px;
+  white-space: pre-wrap;
+  text-align: left;
+  max-width: 100%;
+}
+.op-hint button:hover {
+  color: var(--mint);
+}
+.op-hint button:first-child {
+  margin-top: 14px;
+}
+.op-hint button:last-child {
+  margin-bottom: 14px;
 }
 .op-input {
   gap: 10px;
-  border-top: 1px solid #242c38;
+  border-top: 1px solid #273143;
   margin: 0 18px;
-  height: 52px;
-  font: 13px var(--mono);
+  min-height: 51px;
+  font: 14px var(--mono);
   color: var(--mint);
 }
 .op-input label {
   white-space: nowrap;
 }
-.op-input b {
-  color: var(--blue);
-}
 .op-input input {
-  font-size: 13px;
+  font-size: inherit;
   min-width: 0;
   background: none;
   border: none;
@@ -466,20 +492,35 @@ a.op-row:hover > svg {
 }
 .op-input button {
   font: 13px var(--sans);
-  padding: 4px 8px;
+  padding: 5px 10px;
   border: 1px solid #2e514d;
   border-radius: 5px;
 }
 .op-sheet {
-  display: flex;
-  flex-direction: column;
-  padding: 0 23px 21px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
   scroll-margin: 14px;
+  --inset: 18px;
+}
+.op-steps,
+.op-result,
+.op-buttons {
+  margin-inline: var(--inset);
+}
+.op-sheet-body {
+  overflow: auto;
+  padding: 0 var(--inset) 16px;
+  overflow-wrap: anywhere;
+}
+.op-sheet-body:focus-visible {
+  outline: 1px solid var(--mint);
+  outline-offset: -1px;
 }
 .op-steps,
 .op-result {
   gap: 13px;
-  min-height: 54px;
+  min-height: 47px;
   border-bottom: 1px solid var(--line);
   color: #8a9bb7;
   font-weight: 520;
@@ -503,7 +544,7 @@ a.op-row:hover > svg {
 .op-choices {
   border: 0;
   padding: 0;
-  margin: 21px 0 0;
+  margin: 17px 0 0;
   min-width: 0;
 }
 .op-choices legend {
@@ -524,13 +565,13 @@ a.op-row:hover > svg {
   display: flex;
   align-items: center;
   position: relative;
-  padding: 12px 14px;
-  min-height: 53px;
+  padding: 10px 12px;
+  min-height: 50px;
   border-radius: 7px;
   border: 1px solid #303c50;
   background: #192130;
-  gap: 13px;
-  margin: 11px 0 0;
+  gap: 10px;
+  margin: 10px 0 0;
   line-height: 1.65;
   color: #d0dbee;
   cursor: pointer;
@@ -572,7 +613,8 @@ a.op-row:hover > svg {
 }
 .op-buttons {
   gap: 6px;
-  margin-top: 24px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
 }
 .op-buttons small {
   line-height: 1.55;
@@ -633,21 +675,50 @@ a.op-row:hover > svg {
     padding-top: 24px;
   }
 }
+/* Fill the available work area. Both scroll containers stay above their controls. */
+@media (min-width: 881px) {
+  .portal:has(.op-case) {
+    height: 100dvh;
+    min-height: 610px;
+    display: flex;
+    flex-direction: column;
+    --case-width: calc(100% - clamp(36px, 4.8vw, 96px));
+  }
+  .portal:has(.op-case) .portal-bar {
+    height: 58px;
+  }
+  .portal:has(.op-case) .portal-bar > div,
+  .op-page.op-case {
+    width: var(--case-width);
+  }
+  .op-page.op-case {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 0 20px;
+  }
+  .op-case .op-columns {
+    flex: 1;
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+.op-columns:has(.is-expanded) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+}
+.portal:has(.op-scene.is-expanded) .portal-bar,
+.op-case:has(.is-expanded) .op-crumb,
+.op-scene.is-expanded + .op-sheet {
+  display: none;
+}
 @media (max-width: 1040px) {
   .op-columns {
-    gap: 15px;
-    grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr);
+    gap: 12px;
   }
   .op-sheet {
-    padding: 0 17px 18px;
-  }
-  .op-probes button {
-    grid-template-columns: 16px minmax(0, 1fr);
-    padding: 10px 16px;
-    row-gap: 2px;
-  }
-  .op-probes code {
-    grid-column: 2;
+    --inset: 14px;
   }
   .op-tools {
     padding: 0 16px;
@@ -691,14 +762,27 @@ a.op-row:hover > svg {
   .op-columns {
     grid-template-columns: minmax(0, 1fr);
   }
-  .op-probes button {
-    grid-template-columns: 16px 105px minmax(0, 1fr);
+  .op-page.op-case {
+    padding: 16px 0 24px;
   }
-  .op-probes code {
-    grid-column: auto;
+  .op-scene {
+    height: clamp(375px, 56dvh, 630px);
   }
-  .op-screen {
-    height: 190px;
+  .op-case:has(.op-scene.is-expanded) {
+    height: 100dvh;
+    min-height: 500px;
+    padding: 6px 0 12px;
+    display: flex;
+    flex-direction: column;
+  }
+  .op-scene.is-expanded {
+    height: auto;
+  }
+  .op-sheet {
+    display: block;
+  }
+  .op-sheet-body {
+    overflow: visible;
   }
   .os-info {
     gap: 15px;
@@ -781,10 +865,10 @@ a.op-row:hover > svg {
     font-size: 13px;
   }
   .op-intro h1 {
-    font-size: 22px;
+    font-size: 20px;
   }
   .op-intro {
-    margin: 17px 0;
+    margin: 10px 0 13px;
   }
 }
 @media (max-width: 570px) {
@@ -841,29 +925,35 @@ a.op-row:hover > svg {
   .op-categories button svg.lucide {
     width: 14px;
   }
-  .op-probes button {
-    grid-template-columns: 14px minmax(0, 1fr);
-    padding: 8px 12px;
+  .op-probes {
+    padding: 5px 7px;
+    gap: 0;
   }
-  .op-probes code {
-    grid-column: 2;
+  .op-probes button {
+    font-size: 12px;
+    min-height: 32px;
+    padding: 0 5px;
+    gap: 1px;
   }
   .op-scenebar {
-    height: 44px;
-    padding: 0 13px;
+    min-height: 42px;
+    padding: 0 9px 0 13px;
+    gap: 6px;
+  }
+  .op-scenebar .op-mode {
+    display: none;
   }
   .op-screen {
-    padding: 12px 15px;
+    padding: 12px 14px;
     font-size: 12px;
   }
   .op-input {
-    margin: 0 13px;
+    margin: 0 12px;
+    font-size: 13px;
+    min-height: 46px;
   }
-  .op-sheet {
-    padding: 0 14px 16px;
-  }
-  .op-choices {
-    margin-top: 17px;
+  .op-input button {
+    padding: 4px 8px;
   }
   .op-buttons .primary,
   .op-buttons .secondary {

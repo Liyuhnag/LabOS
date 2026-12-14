@@ -82,22 +82,24 @@ export function Case({
                 <ChevronRight />
                 <span className={!cause ? 'current' : ''}>02 选择处置</span>
               </div>
-              <fieldset className="op-choices" key={stage}>
-                <legend>{cause ? '最可能的故障原因是什么？' : '优先采取哪项措施？'}</legend>
-                {!cause && <p>你的判断 · {item.causes[a.cause!][0]}</p>}
-                {order(item, stage, round).map((index, pos) => (
-                  <label key={index} className={choice === index ? 'selected' : ''}>
-                    <input
-                      type="radio"
-                      name={stage}
-                      checked={choice === index}
-                      onChange={() => ops.move(item, { type: stage, index })}
-                    />
-                    <b>{'ABCD'[pos]}</b>
-                    <span>{choices[index][0]}</span>
-                  </label>
-                ))}
-              </fieldset>
+              <div className="op-sheet-body" key={stage}>
+                <fieldset className="op-choices">
+                  <legend>{cause ? '最可能的故障原因是什么？' : '优先采取哪项措施？'}</legend>
+                  {!cause && <p>你的判断 · {item.causes[a.cause!][0]}</p>}
+                  {order(item, stage, round).map((index, pos) => (
+                    <label key={index} className={choice === index ? 'selected' : ''}>
+                      <input
+                        type="radio"
+                        name={stage}
+                        checked={choice === index}
+                        onChange={() => ops.move(item, { type: stage, index })}
+                      />
+                      <b>{'ABCD'[pos]}</b>
+                      <span>{choices[index][0]}</span>
+                    </label>
+                  ))}
+                </fieldset>
+              </div>
               <div className="op-buttons">
                 {cause ? (
                   <small>{!a.seen.length ? '请先运行至少一条排查命令' : '两步完成后查看解析'}</small>
@@ -125,27 +127,29 @@ export function Case({
                 <span className="spacer" />
                 <small>答对 {Number(a.cause === 0) + Number(a.action === 0)} / 2</small>
               </div>
-              <Review title="故障原因" choices={item.causes} pick={a.cause!} />
-              <Review title="推荐处置" choices={item.actions} pick={a.action!} />
-              <div className="op-review">
-                <h3>恢复验证</h3>
-                <p>{item.verify}</p>
+              <div className="op-sheet-body" key={stage} tabIndex={0} aria-label="本题解析">
+                <Review title="故障原因" choices={item.causes} pick={a.cause!} />
+                <Review title="推荐处置" choices={item.actions} pick={a.action!} />
+                <div className="op-review">
+                  <h3>恢复验证</h3>
+                  <p>{item.verify}</p>
+                </div>
+                <details className="op-more">
+                  <summary>其他选项解析</summary>
+                  {[item.causes, item.actions].map((group, i) =>
+                    group.map(
+                      ([name, why], n) =>
+                        n > 0 &&
+                        n !== (i === 0 ? a.cause : a.action) && (
+                          <div key={name}>
+                            <strong>{name}</strong>
+                            <p>{why}</p>
+                          </div>
+                        ),
+                    ),
+                  )}
+                </details>
               </div>
-              <details className="op-more">
-                <summary>其他选项解析</summary>
-                {[item.causes, item.actions].map((group, i) =>
-                  group.map(
-                    ([name, why], n) =>
-                      n > 0 &&
-                      n !== (i === 0 ? a.cause : a.action) && (
-                        <div key={name}>
-                          <strong>{name}</strong>
-                          <p>{why}</p>
-                        </div>
-                      ),
-                  ),
-                )}
-              </details>
               <div className="op-buttons">
                 <button className="secondary" onClick={() => step('retry')}>
                   <RotateCcw />
