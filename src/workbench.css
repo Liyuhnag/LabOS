@@ -1,0 +1,503 @@
+.lab-home,
+.portal a,
+.linux-app a {
+  color: inherit;
+  text-decoration: none;
+}
+.lab-home svg.lucide {
+  width: 16px;
+  color: var(--muted);
+}
+.lab-home:hover svg.lucide {
+  color: var(--mint);
+}
+.lab-home .wheel {
+  width: 30px;
+}
+.lab-home .labos-logo {
+  width: 29px;
+}
+.lab-home {
+  gap: 7px;
+}
+.portal {
+  min-height: 100dvh;
+  position: relative;
+  isolation: isolate;
+  background: #0d111a;
+}
+.portal:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(#63759435 0.8px, transparent 0.95px) 50% 0/22px 22px;
+  mask-image: linear-gradient(#000a, #0005 60%, #0002);
+}
+.portal a:focus-visible,
+.linux-app a:focus-visible,
+.lab-home:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: -2px;
+}
+.portal-width {
+  width: min(1100px, 88vw);
+  margin: auto;
+}
+.portal-bar {
+  background: #111620;
+  height: 74px;
+  padding: 0;
+  border-bottom: 1px solid #242c3a;
+}
+.portal-bar > div,
+.portal-bar a,
+.portal-bar .local,
+.hub-total,
+.hub-title,
+.lab-titlerow,
+.lab-progress,
+.lab-buttons,
+.lab-buttons a,
+.hub-note,
+.progress-log a,
+.lab-meta {
+  display: flex;
+  align-items: center;
+}
+.portal-bar > div {
+  height: 100%;
+  width: min(1330px, 92vw);
+}
+.os-brand {
+  font: 800 25px var(--mono);
+  letter-spacing: -1px;
+}
+.os-brand span {
+  color: var(--mint);
+}
+.labos-logo {
+  display: block;
+  width: 35px;
+}
+.os-brand .labos-logo {
+  margin-right: 10px;
+}
+.portal-bar nav {
+  gap: 33px;
+  margin-left: clamp(30px, 5vw, 74px);
+}
+.portal-bar nav a {
+  font-size: 14px;
+  font-weight: 550;
+  gap: 9px;
+  position: relative;
+  height: 100%;
+  color: #99a6bd;
+}
+.portal-bar nav a:hover,
+.hub-note button:hover {
+  color: #e4eefe;
+}
+.portal-bar nav a.here {
+  color: var(--mint);
+}
+.portal-bar nav a.here:after {
+  position: absolute;
+  content: '';
+  height: 2px;
+  bottom: 0;
+  left: -4px;
+  right: -4px;
+  background: var(--mint);
+}
+.portal-bar .local {
+  gap: 9px;
+  color: #a0aec5;
+  font-size: 13px;
+}
+.portal-bar > .portal-width > .icon {
+  margin: 0 18px;
+}
+.portal-bar .profile {
+  gap: 10px;
+  padding-left: 22px;
+  border-left: 1px solid var(--line);
+  font: 500 13px var(--mono);
+}
+.profile svg.player {
+  width: 31px;
+  border-radius: 7px;
+}
+.portal-content {
+  padding: clamp(34px, 7.6vh, 90px) 0 36px;
+}
+.hub-title {
+  align-items: flex-end;
+  margin-bottom: 31px;
+}
+.hub-path {
+  color: #8fa0bd;
+  font: 500 14px var(--mono);
+  letter-spacing: 0.1px;
+}
+.hub-path span {
+  color: var(--mint);
+}
+.hub-path b {
+  color: #94a9ff;
+}
+.hub-title h1 {
+  font: 650 34px/1.26 var(--sans);
+  letter-spacing: 1px;
+  margin: 10px 0 0;
+  color: #f0f4fd;
+}
+.hub-title h1 i {
+  display: inline-block;
+  height: 4px;
+  width: 17px;
+  background: var(--mint);
+  margin-left: 7px;
+  vertical-align: baseline;
+}
+.hub-total {
+  color: var(--muted);
+  gap: 8px;
+  font:
+    14px var(--mono),
+    var(--sans);
+  padding-bottom: 4px;
+}
+.hub-total strong {
+  font-size: 17px;
+  color: var(--ink);
+  font-weight: 500;
+}
+.hub-total svg {
+  color: #fbc970;
+  margin-right: 3px;
+}
+.lab-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 26px;
+}
+.portal-card {
+  background: #151b27;
+  border: 1px solid #2b3548;
+  border-radius: 15px;
+  overflow: hidden;
+  box-shadow: 0 12px 40px #06091033;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.2s;
+  --accent: #ffba76;
+}
+.portal-card.kube {
+  --accent: #90adff;
+}
+.portal-card:hover {
+  border-color: #445372;
+}
+.lab-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 8/3;
+  background-position: center;
+  background-size: cover;
+  image-rendering: pixelated;
+  border-bottom: 1px solid #35405b;
+}
+.linux .lab-cover {
+  background-image: url('/linux.png');
+}
+.kube .lab-cover {
+  background-image: url('/kube.png');
+}
+.lab-details {
+  padding: 26px 29px 28px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.lab-titlerow {
+  gap: 12px;
+  color: #eff4ff;
+}
+.lab-titlerow h2 {
+  font: 750 26px/1.35 var(--mono);
+  letter-spacing: -1px;
+  margin: 0;
+}
+.lab-titlerow .wheel {
+  width: 30px;
+}
+.linux-icon {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 25px;
+  border: 2px solid var(--accent);
+  border-radius: 5px;
+  background: #3b302b;
+  color: var(--accent);
+}
+.linux-icon svg.lucide {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.5;
+}
+.lab-meta {
+  font-size: 13px;
+  gap: 7px;
+  color: #9aa9c3;
+}
+.lab-details p {
+  color: #a6b3ca;
+  font-size: 14px;
+  margin: 12px 0 23px;
+  line-height: 1.85;
+  text-wrap: pretty;
+}
+.lab-progress {
+  justify-content: space-between;
+  font-size: 13px;
+  color: #9eacc2;
+  margin-top: auto;
+  padding-top: 8px;
+}
+.lab-progress b {
+  font: 550 14px var(--mono);
+  color: var(--accent);
+}
+.lab-progress em {
+  font-style: normal;
+  color: #9eacc2;
+}
+.segments {
+  display: flex;
+  gap: 5px;
+  padding: 10px 0 25px;
+}
+.segments i {
+  flex: 1;
+  height: 5px;
+  border-radius: 2px;
+  background: #2e384c;
+}
+.segments .filled {
+  background: var(--accent);
+}
+.lab-buttons {
+  gap: 13px;
+}
+.lab-buttons a {
+  flex: 1;
+  gap: 10px;
+  border-radius: 7px;
+  justify-content: center;
+  height: 43px;
+  font-weight: 550;
+  transition: filter 0.15s;
+}
+.lab-buttons .enter-lab {
+  background: var(--accent);
+  color: #121824;
+}
+.lab-buttons a:hover {
+  filter: brightness(1.12);
+}
+.lab-buttons .free-shell {
+  background: #1b2332;
+  border: 1px solid #364055;
+  color: #ced7ea;
+}
+.lab-buttons .free-shell:hover {
+  background: #253046;
+}
+.hub-note {
+  margin-top: 22px;
+  font-size: 13px;
+  color: #8796b0;
+  gap: 8px;
+}
+.hub-note button {
+  gap: 6px;
+}
+.hub-note svg.lucide {
+  width: 16px;
+}
+.progress-log {
+  padding-bottom: 24px;
+}
+.progress-log a {
+  gap: 10px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 500;
+}
+.progress-log a:not(.is-locked):hover {
+  color: var(--accent);
+}
+.progress-log .is-locked {
+  color: var(--muted);
+}
+.progress-log small {
+  color: #a3b0c6;
+  font-weight: 400;
+  font-family: var(--mono), var(--sans);
+}
+.progress-log svg.lucide {
+  width: 15px;
+}
+@media (max-height: 780px) and (min-width: 761px) {
+  .portal-content {
+    padding-top: 28px;
+  }
+  .hub-title {
+    margin-bottom: 22px;
+  }
+  .lab-details {
+    padding: 20px 24px 23px;
+  }
+  .lab-details p {
+    margin: 8px 0 13px;
+  }
+  .segments {
+    padding-bottom: 20px;
+  }
+  .portal-bar {
+    height: 62px;
+  }
+}
+@media (max-width: 990px) {
+  .portal-width {
+    width: 92vw;
+  }
+  .lab-grid {
+    gap: 17px;
+  }
+  .lab-details {
+    padding: 20px;
+  }
+  .lab-buttons {
+    gap: 8px;
+  }
+  .lab-home .wheel {
+    width: 22px;
+  }
+}
+@media (max-width: 760px) {
+  .lab-grid {
+    grid-template-columns: 1fr;
+    gap: 21px;
+  }
+  .portal-content {
+    max-width: 535px;
+    padding: 32px 0;
+  }
+  .portal-bar {
+    height: 59px;
+  }
+  .portal-bar .profile,
+  .portal-bar .local {
+    display: none;
+  }
+  .portal-bar > .portal-width > .icon {
+    margin: 0;
+  }
+  .portal-bar nav {
+    gap: 22px;
+    margin-left: 30px;
+  }
+  .hub-title {
+    margin-bottom: 21px;
+  }
+  .hub-title h1 {
+    font-size: 27px;
+  }
+  .hub-path {
+    font-size: 12px;
+  }
+  .hub-note button {
+    display: none;
+  }
+  .lab-details p {
+    margin: 8px 0 11px;
+  }
+  .segments {
+    padding-bottom: 19px;
+  }
+  .lab-details h2 {
+    font-size: 23px;
+  }
+  .hub-total {
+    gap: 5px;
+    font-size: 12px;
+  }
+  .lab-home {
+    gap: 2px;
+  }
+  .lab-home svg.lucide {
+    width: 13px;
+  }
+}
+@media (max-width: 485px) {
+  .portal-bar nav {
+    gap: 16px;
+    margin-left: 22px;
+  }
+  .portal-bar nav a {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .os-brand {
+    font-size: 20px;
+  }
+  .os-brand .labos-logo {
+    width: 26px;
+    margin-right: 6px;
+  }
+  .portal-bar nav svg.lucide {
+    width: 15px;
+  }
+  .lab-buttons a {
+    height: 39px;
+    font-size: 13px;
+  }
+  .hub-note {
+    font-size: 12px;
+  }
+  .lab-home .wheel {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .portal-bar nav svg.lucide {
+    display: none;
+  }
+  .lab-details {
+    padding: 16px;
+  }
+}
+.record-section {
+  display: flex;
+  align-items: center;
+  height: 38px;
+  margin-bottom: 5px;
+  color: var(--soft, #bcc8de);
+}
+.record-section select {
+  font-size: 13px;
+  height: 38px;
+}
+.record-section span {
+  font-weight: 500;
+  font-size: 13px;
+}
+@media (max-width: 480px) {
+  .portal-card .segments {
+    gap: 3px;
+  }
+}
