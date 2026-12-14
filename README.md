@@ -1,8 +1,8 @@
 # LabOS · 实验工作台
 
-[打开工作台](https://liyuhnag.github.io/LabOS/) · [LinuxLab](https://liyuhnag.github.io/LabOS/#linux) · [KubeLab](https://liyuhnag.github.io/LabOS/#workbench) · [学习记录](https://liyuhnag.github.io/LabOS/#records)
+[打开工作台](https://liyuhnag.github.io/LabOS/) · [LinuxLab](https://liyuhnag.github.io/LabOS/#linux) · [KubeLab](https://liyuhnag.github.io/LabOS/#workbench) · [运维题库](https://liyuhnag.github.io/LabOS/#ops) · [学习记录](https://liyuhnag.github.io/LabOS/#records)
 
-LabOS 把 LinuxLab 和 KubeLab 放在同一个工作台中。可以直接进入任一实验室，也可以在「学习记录」里查看通关情况、返回某一关。两套模拟环境都在浏览器内运行，无需虚拟机、Docker、真实集群或后台服务。
+在 LabOS 里可以练习 Linux 命令、搭建模拟 Kubernetes 集群，也能在运维题库中排查线上故障。两个实验室和题库均在浏览器内运行，无需虚拟机、Docker、真实集群或后台服务。
 
 ![统一工作台](docs/workbench.png)
 
@@ -12,13 +12,32 @@ LabOS 把 LinuxLab 和 KubeLab 放在同一个工作台中。可以直接进入�
 
 | 文件 | 默认入口 | 本地开发路由 |
 | --- | --- | --- |
-| `dist/LabOS.html` | 工作台和学习记录 | `/#home`、`/#records` |
+| `dist/LabOS.html` | 工作台、运维题库和学习记录 | `/#home`、`/#ops`、`/#records` |
 | `dist/LinuxLab.html` | LinuxLab 上次学习的关卡 | `/#linux`、`/#linux-1` 至 `/#linux-25`，自由终端为 `/#linux-terminal` |
 | `dist/KubeLab.html` | KubeLab 集群终端 | `/#workbench`、`/#challenges`、`/#mission-1` 至 `/#mission-5` |
 
 进度使用浏览器 IndexedDB 保存。建议固定使用同一浏览器和入口，在工作台内切换实验室。在线站点、离线文件与本地开发地址的存档相互独立，浏览器也可能按文件路径隔离离线数据。KubeLab 仍使用原来的集群和挑战数据库。LinuxLab 的实验数据另存，两个实验室的成绩互不影响。
 
 禁用存储时，当前页面内切换实验室仍可继续，刷新或关闭页面后会丢失本次进度。清除浏览器数据会删除存档。建议一次只打开一个标签页，避免同时修改同一份存档。
+
+## 运维题库 · 6 个专题 36 道故障题
+
+从[订单导出失败](https://liyuhnag.github.io/LabOS/#ops/linux-01)开始。先看值班报告，再点击排查命令或在现场终端手动输入。可以用 Tab 补全唯一匹配的命令、用上下键调出历史、输入 `help` 查看本题命令。所有输出都是预设的故障现场快照，命令不会访问实际服务器。
+
+![根据磁盘和目录用量定位导出故障](docs/ops.png)
+
+查看至少一条现场输出后，先选故障原因，再选处置措施。提交后可核对关键证据、逐项解析和恢复验证方法。任一项答错会进入[错题本](https://liyuhnag.github.io/LabOS/#ops?status=wrong)，重练时两项都答对才会移出。浏览器会保存已查看的证据、当前选项和最近一次判分。题库成绩单独统计。
+
+| 专题 | 典型故障 |
+| --- | --- |
+| [Linux](https://liyuhnag.github.io/LabOS/#ops?topic=linux) | 容量和 inode 耗尽、端口冲突、权限异常、内存限制、I/O 等待 |
+| [Shell](https://liyuhnag.github.io/LabOS/#ops?topic=shell) | 定时任务环境、变量分词、脚本路径、换行格式、管道退出状态、子 Shell |
+| [Docker](https://liyuhnag.github.io/LabOS/#ops?topic=docker) | 端口映射、挂载、转码任务退出、容器间通信、线程数限制 |
+| [Kubernetes](https://liyuhnag.github.io/LabOS/#ops?topic=k8s) | 镜像拉取、反复重启、Service 无后端、调度、就绪检查、HPA |
+| [监控告警](https://liyuhnag.github.io/LabOS/#ops?topic=monitor) | 采集断点、计数器误读、告警持续时间、静默、目标丢失、错误率汇总 |
+| [网络与 Web](https://liyuhnag.github.io/LabOS/#ops?topic=web) | 上游端口、上传限制、DNS 缓存、超时、重定向循环、路径转发 |
+
+可按专题、难度和作答状态组合筛选，也可搜索故障描述或命令。「随机一题」只从筛选结果中抽取。点击已提交的题目可以查看解析，点击「重新作答」可以重练。
 
 ## LinuxLab · 5 章 25 关
 
@@ -157,6 +176,7 @@ curl nginx
 ## 代码入口
 
 - `src/main.tsx` 负责入口路由，`src/Workbench.tsx` 展示两个实验室和学习记录。`src/shared/` 提供通用的导航、对话框、存储与时间格式化。
+- `src/ops/` 提供题库。`system.ts`、`containers.ts`、`observability.ts` 定义故障现场，`bank.ts` 汇总题目，`model.ts` 管理筛选和判分。新增题目时保留已有题号，每组选项的第一项为正确答案，展示时会打乱顺序。
 - `src/linux/LinuxLab.tsx` 和 `src/linux/Console.tsx` 提供 LinuxLab 的学习界面与终端。`catalog.ts` 提供速查和命令索引。`fs.ts`、`shell.ts` 实现文件系统、解析和管道，`fileTools.ts`、`text.ts`、`local.ts` 和 `system.ts` 实现各类命令。`course.ts` 和各场景模块定义课程、随机场景和验收规则，`state.ts`、`useLinux.ts` 管理进度及存档。
 - `src/KubeLab.tsx`、`Terminal.tsx`、`Guide.tsx`、`Topology.tsx` 实现 KubeLab 终端、实验手册和拓扑。
 - `src/store.ts` 管理 IndexedDB 和 Worker，`src/simulator.worker.ts` 维护虚拟时钟。

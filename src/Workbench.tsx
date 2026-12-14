@@ -4,6 +4,7 @@ import {
   BookOpen,
   ChartNoAxesColumn,
   Check,
+  ClipboardList,
   ChevronRight,
   CircleHelp,
   CloudCheck,
@@ -27,6 +28,8 @@ import { chapters, chapterOf, lessons } from './linux/course'
 import { missions } from './missions'
 import { available, stageLabel, type LinuxData } from './linux/state'
 import { formatTime, unlocked } from './score'
+import { Ops, OpsSummary } from './ops/Ops'
+import type { OpsController } from './ops/useOps'
 
 const labs = [
   {
@@ -74,7 +77,17 @@ function kubeSummary(campaign: Campaign | undefined, id: number) {
   return expired || attempt.outcome ? '待重试' : '挑战中'
 }
 
-export function Workbench({ linux, records }: { linux: LinuxController; records: boolean }) {
+export function Workbench({
+  linux,
+  records,
+  ops,
+  opsRoute,
+}: {
+  linux: LinuxController
+  records: boolean
+  ops: OpsController
+  opsRoute: string
+}) {
   const [campaign, setCampaign] = useState<Campaign>()
   const [help, showHelp] = useState(false)
   const [storageUnavailable, setStorageUnavailable] = useState(false)
@@ -105,9 +118,13 @@ export function Workbench({ linux, records }: { linux: LinuxController; records:
             Lab<span>OS</span>
           </a>
           <nav>
-            <a href="#home" className={!records ? 'here' : ''}>
+            <a href="#home" className={!records && !opsRoute ? 'here' : ''}>
               <LayoutGrid />
               工作台
+            </a>
+            <a href="#ops" className={opsRoute ? 'here' : ''}>
+              <ClipboardList />
+              运维题库
             </a>
             <a href="#records" className={records ? 'here' : ''}>
               <ChartNoAxesColumn />
@@ -128,136 +145,145 @@ export function Workbench({ linux, records }: { linux: LinuxController; records:
           </a>
         </div>
       </header>
-      <div className="portal-content portal-width">
-        <div className="hub-title">
-          <div>
-            <div className="hub-path">
-              <span>student</span>@labos <b>~</b> $
+      {opsRoute ? (
+        <Ops route={opsRoute} ops={ops} />
+      ) : (
+        <div className="portal-content portal-width">
+          <div className="hub-title">
+            <div>
+              <div className="hub-path">
+                <span>student</span>@labos <b>~</b> $
+              </div>
+              <h1>
+                {records ? '学习记录' : '实验工作台'}
+                <i />
+              </h1>
             </div>
-            <h1>
-              {records ? '学习记录' : '实验工作台'}
-              <i />
-            </h1>
+            <div className="spacer" />
+            <div className="hub-total">
+              <Trophy />
+              已通关 <strong>{counts.linux + counts.kube}</strong> / {total}
+            </div>
           </div>
-          <div className="spacer" />
-          <div className="hub-total">
-            <Trophy />
-            已通关 <strong>{counts.linux + counts.kube}</strong> / {total}
-          </div>
-        </div>
-        <div className="lab-grid">
-          {labs.map((lab) => {
-            const isLinux = lab.id === 'linux'
-            const levels = isLinux ? lessons : missions
-            const count = counts[lab.id]
-            const hasStarted = isLinux
-              ? Boolean(
-                  count ||
-                    data.current !== 1 ||
-                    data.runs[1].practice.log.count ||
-                    data.runs[1].stage !== 'learn' ||
-                    data.runs[1].attempt,
-                )
-              : !!Object.keys(campaign?.attempts ?? {}).length
-            return (
-              <section className={'portal-card ' + lab.id} key={lab.id}>
-                {!records && <a className="lab-cover" href={lab.course} aria-label={'进入 ' + lab.name} />}
-                <div className="lab-details">
-                  <div className="lab-titlerow">
-                    <LabIcon id={lab.id} />
-                    <h2>{lab.name}</h2>
-                    <div className="spacer" />
-                    <span className="lab-meta">
-                      <Gamepad2 />
-                      {levels.length} 个关卡
-                    </span>
-                  </div>
-                  {!records && <p>{lab.desc}</p>}
-                  <div className="lab-progress">
-                    <span>学习进度</span>
-                    <b>
-                      {count} <em>/ {levels.length}</em>
-                    </b>
-                  </div>
-                  <div className="segments">
-                    {levels.map((l) => (
-                      <i key={l.id} className={l.id <= count ? 'filled' : ''} />
-                    ))}
-                  </div>
-                  {records && (
-                    <div className="progress-log">
-                      <div className="record-section">
-                        {isLinux ? (
-                          <select
-                            aria-label="学习记录章节"
-                            value={section}
-                            onChange={(e) => changeSection(Number(e.target.value))}
-                          >
-                            {chapters.map((ch) => (
-                              <option key={ch.number} value={ch.number}>
-                                第 {ch.number} 章　{ch.title}　
-                                {ch.lessons.filter((l) => data.passed[l.id]).length} / {ch.lessons.length}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span>第 1 章　集群诞生</span>
-                        )}
-                      </div>
-                      {(isLinux ? chapters[section - 1].lessons : missions).map((l) => {
-                        const passed = isLinux ? data.passed[l.id] : scores[l.id]
-                        const locked = isLinux ? !available(data, l.id) : !unlocked(scores, l.id)
-                        const attempt = campaign?.attempts[l.id]
-                        const summary = isLinux ? linuxSummary(data, l.id) : kubeSummary(campaign, l.id)
-                        const href = isLinux ? '#linux-' + l.id : attempt ? '#mission-' + l.id : '#challenges'
-                        return (
-                          <a
-                            key={l.id}
-                            href={locked ? undefined : href}
-                            className={locked ? 'is-locked' : ''}
-                          >
-                            {passed ? <Check className="green" /> : locked ? <LockKeyhole /> : <BookOpen />}
-                            {l.title}
-                            <span className="spacer" />
-                            <small>{locked ? '未解锁' : summary}</small>
-                            {!locked && <ChevronRight />}
-                          </a>
-                        )
-                      })}
+          <div className="lab-grid">
+            {labs.map((lab) => {
+              const isLinux = lab.id === 'linux'
+              const levels = isLinux ? lessons : missions
+              const count = counts[lab.id]
+              const hasStarted = isLinux
+                ? Boolean(
+                    count ||
+                      data.current !== 1 ||
+                      data.runs[1].practice.log.count ||
+                      data.runs[1].stage !== 'learn' ||
+                      data.runs[1].attempt,
+                  )
+                : !!Object.keys(campaign?.attempts ?? {}).length
+              return (
+                <section className={'portal-card ' + lab.id} key={lab.id}>
+                  {!records && <a className="lab-cover" href={lab.course} aria-label={'进入 ' + lab.name} />}
+                  <div className="lab-details">
+                    <div className="lab-titlerow">
+                      <LabIcon id={lab.id} />
+                      <h2>{lab.name}</h2>
+                      <div className="spacer" />
+                      <span className="lab-meta">
+                        <Gamepad2 />
+                        {levels.length} 个关卡
+                      </span>
                     </div>
-                  )}
-                  <div className="lab-buttons">
-                    <a href={lab.course} className="enter-lab">
-                      {records || count === levels.length
-                        ? '进入实验室'
-                        : hasStarted
-                          ? '继续学习'
-                          : '开始学习'}
-                      <ArrowRight />
-                    </a>
-                    <a href={lab.free} className="free-shell">
-                      <SquareTerminal />
-                      自由终端
-                    </a>
+                    {!records && <p>{lab.desc}</p>}
+                    <div className="lab-progress">
+                      <span>学习进度</span>
+                      <b>
+                        {count} <em>/ {levels.length}</em>
+                      </b>
+                    </div>
+                    <div className="segments">
+                      {levels.map((l) => (
+                        <i key={l.id} className={l.id <= count ? 'filled' : ''} />
+                      ))}
+                    </div>
+                    {records && (
+                      <div className="progress-log">
+                        <div className="record-section">
+                          {isLinux ? (
+                            <select
+                              aria-label="学习记录章节"
+                              value={section}
+                              onChange={(e) => changeSection(Number(e.target.value))}
+                            >
+                              {chapters.map((ch) => (
+                                <option key={ch.number} value={ch.number}>
+                                  第 {ch.number} 章　{ch.title}　
+                                  {ch.lessons.filter((l) => data.passed[l.id]).length} / {ch.lessons.length}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span>第 1 章　集群诞生</span>
+                          )}
+                        </div>
+                        {(isLinux ? chapters[section - 1].lessons : missions).map((l) => {
+                          const passed = isLinux ? data.passed[l.id] : scores[l.id]
+                          const locked = isLinux ? !available(data, l.id) : !unlocked(scores, l.id)
+                          const attempt = campaign?.attempts[l.id]
+                          const summary = isLinux ? linuxSummary(data, l.id) : kubeSummary(campaign, l.id)
+                          const href = isLinux
+                            ? '#linux-' + l.id
+                            : attempt
+                              ? '#mission-' + l.id
+                              : '#challenges'
+                          return (
+                            <a
+                              key={l.id}
+                              href={locked ? undefined : href}
+                              className={locked ? 'is-locked' : ''}
+                            >
+                              {passed ? <Check className="green" /> : locked ? <LockKeyhole /> : <BookOpen />}
+                              {l.title}
+                              <span className="spacer" />
+                              <small>{locked ? '未解锁' : summary}</small>
+                              {!locked && <ChevronRight />}
+                            </a>
+                          )
+                        })}
+                      </div>
+                    )}
+                    <div className="lab-buttons">
+                      <a href={lab.course} className="enter-lab">
+                        {records || count === levels.length
+                          ? '进入实验室'
+                          : hasStarted
+                            ? '继续学习'
+                            : '开始学习'}
+                        <ArrowRight />
+                      </a>
+                      <a href={lab.free} className="free-shell">
+                        <SquareTerminal />
+                        自由终端
+                      </a>
+                    </div>
                   </div>
-                </div>
-              </section>
-            )
-          })}
+                </section>
+              )
+            })}
+          </div>
+          <OpsSummary progress={ops.data!} records={records} />
+          <div className="hub-note">
+            <CloudCheck />
+            {storageUnavailable || linux.status !== '已本地保存' || ops.status !== '已本地保存'
+              ? '部分存档不可用，请检查浏览器存储权限'
+              : '实验室和题库进度分别保存在当前浏览器中'}
+            <div className="spacer" />
+            <button onClick={() => showHelp(true)}>
+              <FolderOpen />
+              使用指南
+              <ChevronRight />
+            </button>
+          </div>
         </div>
-        <div className="hub-note">
-          <CloudCheck />
-          {storageUnavailable || linux.status !== '已本地保存'
-            ? '部分存档不可用，请检查浏览器存储权限'
-            : '两个实验室的进度分别保存在当前浏览器中'}
-          <div className="spacer" />
-          <button onClick={() => showHelp(true)}>
-            <FolderOpen />
-            使用指南
-            <ChevronRight />
-          </button>
-        </div>
-      </div>
+      )}
       {help && (
         <Dialog title="工作台使用指南" close={() => showHelp(false)}>
           <p>
@@ -268,7 +294,10 @@ export function Workbench({ linux, records }: { linux: LinuxController; records:
             KubeLab
             可以直接进入。选择教学、练习或考核模式，挑战集群搭建和运维任务。两个实验室都提供独立的自由终端。
           </p>
-          <p>所有操作都在浏览器里模拟。点击左上角的实验室名称返回工作台。清除浏览器数据会删除本地存档。</p>
+          <p>
+            在运维题库中，点击排查命令或在现场终端输入命令，查看故障发生时的输出。先判断原因，再选择处置措施。提交后可查看解析和恢复验证方法，两项都答对才会移出错题本。
+          </p>
+          <p>所有操作都在浏览器里模拟。点击左上角的名称返回工作台。清除浏览器数据会删除本地存档。</p>
           <div className="actions">
             <button className="primary" onClick={() => showHelp(false)}>
               知道了

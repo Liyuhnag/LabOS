@@ -130,7 +130,7 @@
   border-radius: 7px;
 }
 .portal-content {
-  padding: clamp(34px, 7.6vh, 90px) 0 36px;
+  padding: clamp(26px, 4.6vh, 64px) 0 36px;
 }
 .hub-title {
   align-items: flex-end;
@@ -351,9 +351,13 @@
 .progress-log svg.lucide {
   width: 15px;
 }
-@media (max-height: 780px) and (min-width: 761px) {
+@media (max-height: 860px) and (min-width: 761px) {
   .portal-content {
-    padding-top: 28px;
+    padding-top: 20px;
+    padding-bottom: 16px;
+  }
+  .hub-note {
+    margin-top: 13px;
   }
   .hub-title {
     margin-bottom: 22px;
@@ -367,6 +371,8 @@
   .segments {
     padding-bottom: 20px;
   }
+}
+@media (max-height: 780px) and (min-width: 761px) {
   .portal-bar {
     height: 62px;
   }
